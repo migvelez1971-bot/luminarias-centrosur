@@ -158,11 +158,14 @@ const p2=n=>String(n).padStart(2,'0');
 const S={vista:'gen',modo:'mes',anchor:0,cat:'all',grp:'all',tab:'reg',q:'',limit:50,acts:[],ready:false,demo:false};
 
 /* ---------- datos ---------- */
-function ts(s){if(!s)return null;const m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(s));return m?Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)):null}
+const MEN={Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+function ts(s){if(!s)return null;s=String(s).trim();let m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(s);if(m)return Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0));
+ m=/^[A-Za-z]{3} ([A-Za-z]{3}) (\d{1,2}) (\d{4}) (\d{2}):(\d{2}):(\d{2})/.exec(s);if(m&&MEN[m[1]])return Date.UTC(+m[3],MEN[m[1]]-1,+m[2],+m[4],+m[5],+m[6]);return null}
 function nowNaive(){const n=new Date();return Date.UTC(n.getFullYear(),n.getMonth(),n.getDate(),n.getHours(),n.getMinutes())}
 function toAct(r){const g=String(r.grupo||'').trim(),cat=CAT[r.categoria]?r.categoria:'luminaria',est=String(r.estado||'');
  return{id:String(r.id),cat:cat,poste:String(r.poste||''),falla:String(r.falla_actividad||''),obs:String(r.observacion||''),grupo:g,gkey:g.toLowerCase().replace(/\s+/g,''),
  estado:est,valida:est!=='Eliminada sin ejecutar',c:ts(r.fecha_creacion),e:ts(r.fecha_ejecucion),b:ts(r.fecha_baja)}}
+function toAct2(r){const a=toAct(r);if(a.estado==='Ejecutada'&&a.e==null)a.e=a.b!=null?a.b:a.c;return a}
 function cfgGet(){let c={};try{c=JSON.parse(localStorage.getItem('lum_sync')||'{}')}catch(e){}return{url:(c.url||SYNC_URL_DEF||'').trim(),key:(c.key||'').trim()}}
 async function cargar(){
  if(S.demo){S.acts=demoData();S.ready=true;estado('ok','Datos de demostración');return true}
@@ -175,7 +178,7 @@ async function cargar(){
   if(!j.ok)throw new Error(j.error||'error');
   if(j.accion!=='historial')throw new Error('antiguo');
   if(!j.existe){S.acts=[];S.ready=true;estado('er','Sin historial');mensaje('Aún no existe la hoja «Historial»','En Apps Script ejecute la función <b>prepararHistorial</b> y vuelva a actualizar este panel.');return false}
-  S.acts=j.rows.map(toAct);S.ready=true;estado('ok','Actualizado '+new Date().toLocaleTimeString('es-EC',{hour:'2-digit',minute:'2-digit'}));return true
+  S.acts=j.rows.map(toAct2);S.ready=true;estado('ok','Actualizado '+new Date().toLocaleTimeString('es-EC',{hour:'2-digit',minute:'2-digit'}));return true
  }catch(e){
   estado('er','Sin conexión');
   if(e.message==='clave')pedirClave('La clave de acceso no es correcta.');
