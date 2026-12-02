@@ -65,17 +65,20 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <div class="msg" id="am"></div>
 <div style="margin-top:8px"><label>Tiempo promedio de actividad <span style="font-size:12px">(min)</span></label><input id="srv" type="number" value="15" min="0" inputmode="numeric"></div>
 <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px;align-items:end;margin-top:8px"><div><label>Ingrese grupo operativo:</label><input id="rg" list="dg" autocomplete="off" autocapitalize="characters" placeholder="Ej. 41A — vacío = todas las pendientes" title="Vacío = todas las pendientes"></div><button id="ruta" type="button" style="font-size:14px;padding:9px 6px">⚡ Calcular ruta y abrir en Google Maps</button></div>
-<label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:400"><input type="checkbox" id="rsg" checked style="width:auto;margin:0"> Incluir también las pendientes sin grupo asignado</label>
+<div class="row" style="margin-top:8px"><button type="button" class="s sm" id="pAll">☑ Marcar las pendientes del grupo</button><button type="button" class="s sm" id="pNone">☐ Quitar marcas de hoy</button></div>
+<div class="msg" id="pcount"></div>
 <datalist id="dg"></datalist>
 <div class="kpi"><div><b id="kd">—</b><span>Distancia</span></div><div><b id="kt">—</b><span>Traslado</span></div><div><b id="kc">—</b><span>Total con trabajo</span></div></div>
 <div id="lmap" style="display:none;height:340px;border:1px solid var(--bd);border-radius:12px;overflow:hidden;position:relative;z-index:0"></div>
 <svg class="map" id="map" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"></svg>
-<div class="msg">Mapa con todos los puntos. Rojo = pendiente, verde = ejecutado, azul = partida. Toque un punto para ver su detalle y use el botón de capas (arriba a la derecha) para cambiar el fondo: Calles, Satélite u OpenStreetMap. Para navegar use «Calcular ruta y abrir en Google Maps».</div>
+<label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:400;font-size:13px"><input type="checkbox" id="mshow" checked style="width:auto;margin:0"> Mostrar en gris las demás actividades (no incluidas en la ruta)</label>
+<div class="msg">Al calcular la ruta se destacan solo las actividades marcadas para hoy del grupo indicado (numeradas, en orden de visita); las demás quedan en gris. Verde = ejecutado, azul = punto de partida. Toque un punto para ver su detalle y use el botón de capas (arriba a la derecha) para cambiar el fondo.</div>
 <ol id="orden"></ol><div id="tramos"></div><div class="msg" id="m2"></div></section>
 
 <section class="card"><h2>3. Hoja de registros <span class="sub" id="cnt"></span></h2>
 <div class="row"><button class="s" id="csv" type="button">⬇ Descargar CSV (Excel/Sheets)</button><button class="s" id="cp" type="button">Copiar para pegar en Sheets</button></div>
-<div class="tw"><table><thead><tr><th>#</th><th>Poste</th><th>UTM (Este / Norte / Zona)</th><th>Falla / Actividad</th><th>Mant.</th><th>Luminaria</th><th>Grupo</th><th>Observación</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="msg" style="margin:8px 0">Marque ☑ junto a «Mant.» las actividades que el grupo trabajará hoy. Cada actividad pertenece a un solo grupo, y la ruta se calcula solo con las marcadas del grupo indicado en la sección 2.</div>
+<div class="tw"><table><thead><tr><th>#</th><th>Poste</th><th>Mant.</th><th>Falla / Actividad</th><th>UTM (Este / Norte / Zona)</th><th>Luminaria</th><th>Grupo</th><th>Observación</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
 <div class="msg" id="m3"></div></section>
 <section class="card"><details id="cfgd"><summary style="cursor:pointer;font-weight:600">⚙ Sincronización con Google Sheets</summary>
 <label>Enlace (URL) de la aplicación web</label><input id="cu" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
@@ -89,7 +92,7 @@ let rows=[],start=null,route=[],db=null,shared=false,confDel=null,gpsBusy=false,
 const LS='lum_v1';
 // ---------- Sincronización con Google Sheets (vía Apps Script) ----------
 const SYNC_URL_DEF='https://script.google.com/macros/s/AKfycbzecyu6PIvhivup88MsTtDYjIgTakX-JC7O5ZPVKUoUEIedRaYRqT0whdgiq-ovFrxr/exec';
-let sync={url:'',key:'',on:false,busy:false,ok:false,bad:false,warn:'',fotos:undefined,cfg:undefined},outbox=[],timer=null,sig='';
+let sync={url:'',key:'',on:false,busy:false,ok:false,bad:false,warn:'',fotos:undefined,cfg:undefined,plan:undefined},outbox=[],timer=null,sig='';
 const OB='lum_outbox',qid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 try{outbox=JSON.parse(localStorage.getItem(OB)||'[]')}catch(e){outbox=[]}
 function persist(){try{localStorage.setItem(LS,JSON.stringify(rows));localStorage.setItem(OB,JSON.stringify(outbox))}catch(e){}}
@@ -153,9 +156,9 @@ save(r);let fm='';if(fotoData){if(sync.on){queueFoto(r.id,fotoData);if(sync.foto
 // ---------- Tabla ----------
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function render(){rows.sort((a,b)=>a.t-b.t);grpLista();$('cnt').textContent=`(${rows.length} · ${rows.filter(r=>r.mant!=='Ejecutado').length} pendientes${shared?' · compartido':' · local'})`;
-$('tb').innerHTML=rows.map((r,i)=>`<tr data-r="${r.id}" style="cursor:pointer"><td>${i+1}</td><td>${esc(r.poste)}</td><td>${esc(r.utm)}</td><td>${{redes:'🔧',comercial:'🧾',incidente:'🚨'}[r.cat]||'💡'} ${esc(r.falla)}</td><td style="white-space:nowrap"><span class="b" style="background:${r.mant==='Ejecutado'?'var(--ok)':'var(--er)'}">${r.mant}</span> <button type="button" class="sm" style="background:var(--er);margin-left:4px" data-d="${r.id}">🗑 Borrar</button></td><td>${esc(r.tipo)}</td><td>${esc(r.grupo)}</td><td>${esc(r.obs)}</td><td>${fotoLink(r)}<button type="button" class="s sm" data-e="${r.id}">✏ Editar</button> <a class="sm" style="display:inline-block;background:var(--ok);color:#fff;border-radius:8px;text-decoration:none;font-weight:600" href="https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lon}" target="_blank" rel="noopener">🗺 Ver en Google Maps</a> </td></tr>`).join('')||'<tr><td colspan="9" class="sub">Sin registros todavía.</td></tr>';
-drawMap()}
-$('tb').onclick=e=>{if(e.target.closest('a'))return;const b=e.target.closest('[data-d]');if(b){e.stopPropagation();return del(b.dataset.d)}
+$('tb').innerHTML=rows.map((r,i)=>`<tr data-r="${r.id}" style="cursor:pointer"><td>${i+1}</td><td>${esc(r.poste)}</td><td style="white-space:nowrap">${r.mant!=='Ejecutado'?`<input type="checkbox" data-p="${r.id}" ${r.plan===hoy()?'checked':''} title="Marcar para la jornada de hoy" style="width:22px;height:22px;margin:0 6px 0 0;padding:0;vertical-align:middle">`:''}<span class="b" style="background:${r.mant==='Ejecutado'?'var(--ok)':'var(--er)'}">${r.mant}</span> <button type="button" class="sm" style="background:var(--er);margin-left:4px" data-d="${r.id}">🗑 Borrar</button></td><td>${{redes:'🔧',comercial:'🧾',incidente:'🚨'}[r.cat]||'💡'} ${esc(r.falla)}</td><td>${esc(r.utm)}</td><td>${esc(r.tipo)}</td><td>${esc(r.grupo)}</td><td>${esc(r.obs)}</td><td>${fotoLink(r)}<button type="button" class="s sm" data-e="${r.id}">✏ Editar</button> <a class="sm" style="display:inline-block;background:var(--ok);color:#fff;border-radius:8px;text-decoration:none;font-weight:600" href="https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lon}" target="_blank" rel="noopener">🗺 Ver en Google Maps</a> </td></tr>`).join('')||'<tr><td colspan="9" class="sub">Sin registros todavía.</td></tr>';
+pcountUpd();autoRuta();drawMap()}
+$('tb').onclick=e=>{if(e.target.closest('a'))return;const pc=e.target.closest('[data-p]');if(pc){e.stopPropagation();return togglePlan(pc.dataset.p,pc.checked)}const b=e.target.closest('[data-d]');if(b){e.stopPropagation();return del(b.dataset.d)}
 const tr=e.target.closest('tr[data-r]');if(tr)openEd(tr.dataset.r)};
 function closeEd(){const d=$('ed');if(d)d.remove()}
 function openEd(id){const r=rows.find(x=>x.id===id);if(!r)return;const u=utm(r.lat,r.lon),opt=(s,v)=>[...$(s).options].map(o=>`<option${o.text===v?' selected':''}>${esc(o.text)}</option>`).join('');
@@ -172,12 +175,26 @@ const p=fromUTM(E,Nn,z,$('e_h').value==='S');
 save({...r,poste:$('e_p').value.trim(),lat:p.lat,lon:p.lon,utm:fu(utm(p.lat,p.lon)),falla:$('e_f').value,mant:$('e_m').value,tipo:(r.cat&&r.cat!=='luminaria')?r.tipo:$('e_t').value,grupo:$('e_g').value.trim(),obs:$('e_o').value.trim()});closeEd()}}
 // ---------- Ruta ----------
 const ng=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,'');
-function pendGrupo(){const g=ng($('rg').value),inc=$('rsg').checked;return rows.filter(r=>r.mant!=='Ejecutado'&&(!g||ng(r.grupo)===g||(inc&&!ng(r.grupo))))}
-function grpGuardar(){try{localStorage.setItem('lum_grupo',$('rg').value.trim());localStorage.setItem('lum_rsg',$('rsg').checked?'1':'0')}catch(e){}}
-$('rg').oninput=()=>{grpGuardar();const f=$('grupo');if(!f.value.trim()||f.dataset.auto==='1'){f.value=$('rg').value.trim();f.dataset.auto='1'}};
+function hoy(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function canonG(g){g=String(g||'').trim();const k=ng(g),f=rows.find(r=>r.grupo&&ng(r.grupo)===k);return f?f.grupo:g}
+function planRows(){const g=ng($('rg').value);return g?rows.filter(r=>r.mant!=='Ejecutado'&&r.plan===hoy()&&ng(r.grupo)===g):[]}
+function pcountUpd(){const el=$('pcount');if(!el)return;const G=$('rg').value.trim();if(!G){el.textContent='Ingrese el grupo operativo para marcar actividades y calcular la ruta.';return}
+ el.textContent='Actividades marcadas hoy para el grupo '+G+': '+planRows().length+(sync.on&&sync.plan===false?' · ⚠ Actualice el script de Google para que las marcas se compartan entre equipos.':'')}
+function saveMany(rs){rs.forEach(r=>{rows=rows.filter(x=>x.id!==r.id);rows.push(r);if(sync.on){outbox=outbox.filter(o=>!(o.op==='set'&&o.row.id===r.id));outbox.push({op:'set',row:r,q:qid()})}});persist();render();flush()}
+function togglePlan(id,chk){const r=rows.find(x=>x.id===id);if(!r)return;const G=canonG($('rg').value);
+ if(!chk){saveMany([Object.assign({},r,{plan:''})]);return}
+ if(!G){alert('Ingrese primero el grupo operativo en la sección 2 («Ingrese grupo operativo:»).');render();return}
+ if(r.grupo&&ng(r.grupo)!==ng(G)&&!confirm('Esta actividad está asignada al grupo '+r.grupo+'.\n\nCada actividad pertenece a un solo grupo. ¿Reasignarla al grupo '+G+' y marcarla para hoy?')){render();return}
+ saveMany([Object.assign({},r,{grupo:G,plan:hoy()})])}
+$('pAll').onclick=()=>{const G=canonG($('rg').value);if(!G)return alert('Ingrese primero el grupo operativo.');const k=ng(G),d=hoy(),L=rows.filter(r=>r.mant!=='Ejecutado'&&ng(r.grupo)===k&&r.plan!==d);
+ if(!L.length)return alert('No hay actividades pendientes asignadas al grupo '+G+' que falten por marcar. Para incluir otras, márquelas una por una en la hoja de registros (se asignarán a este grupo).');
+ saveMany(L.map(r=>Object.assign({},r,{plan:d})))};
+$('pNone').onclick=()=>{const G=$('rg').value.trim(),d=hoy(),L=rows.filter(r=>r.plan===d&&(!G||ng(r.grupo)===ng(G)));if(!L.length)return;saveMany(L.map(r=>Object.assign({},r,{plan:''})))};
+$('mshow').onchange=()=>drawMap();
+function grpGuardar(){try{localStorage.setItem('lum_grupo',$('rg').value.trim())}catch(e){}}
+$('rg').oninput=()=>{grpGuardar();pcountUpd();const f=$('grupo');if(!f.value.trim()||f.dataset.auto==='1'){f.value=$('rg').value.trim();f.dataset.auto='1'}};
 $('grupo').addEventListener('input',()=>{$('grupo').dataset.auto='0'});
-$('rsg').onchange=grpGuardar;
-function grpInit(){try{$('rg').value=localStorage.getItem('lum_grupo')||'';$('rsg').checked=localStorage.getItem('lum_rsg')!=='0'}catch(e){}if($('rg').value&&!$('grupo').value.trim()){$('grupo').value=$('rg').value;$('grupo').dataset.auto='1'}}
+function grpInit(){try{$('rg').value=localStorage.getItem('lum_grupo')||''}catch(e){}if($('rg').value&&!$('grupo').value.trim()){$('grupo').value=$('rg').value;$('grupo').dataset.auto='1'}}
 function grpLista(){$('dg').innerHTML=[...new Set(rows.map(r=>String(r.grupo||'').trim()).filter(Boolean))].sort().map(g=>`<option value="${esc(g)}">`).join('')}
 const R=6371.0088,rad=x=>x*Math.PI/180;
 const hav=(a,b)=>{const dl=rad(b.lat-a.lat),dn=rad(b.lon-a.lon),h=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
@@ -188,13 +205,13 @@ let imp=true,it=0;while(imp&&it++<60){imp=false;for(let i=1;i<path.length-1;i++)
 return path}
 const fmt=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min':m+' min'};
 let lastTr=null;
-function calc(origin){const pend=pendGrupo(),G=$('rg').value.trim();if(!pend.length){$('m2').textContent='No hay actividades pendientes'+(G?' para el grupo '+G:'')+'.';route=[];start=origin;drawMap();return}
+function calc(origin){const pend=planRows(),G=$('rg').value.trim();if(!pend.length){$('m2').textContent=G?'No hay actividades marcadas para hoy del grupo '+G+'. Marque ☑ junto a «Mant.» (sección 3) o use «Marcar las pendientes del grupo».':'Ingrese el grupo operativo y marque las actividades de la jornada.';route=[];start=origin;drawMap();return}
 const o={lat:origin.lat,lon:origin.lon,o:1},p=optimize(o,pend);route=p.slice(1);start=o;
 const fv=1.3,v=30,sv=num($('srv').value)||0,km=plen(p.concat([o]))*fv,tr=km/v*60;lastTr=tr;
 $('kd').textContent=km.toFixed(1)+' km';$('kt').textContent=fmt(tr);$('kc').textContent=fmt(tr+sv*route.length);
 const fe=p=>{const u=utm(p.lat,p.lon);return 'Este '+u.e.toFixed(1)+' · Norte '+u.n.toFixed(1)};
 $('orden').innerHTML='<li><b>Salida: Agencia CENTROSUR Biblián</b><br><span class="utm">'+fe(o)+'</span></li>'+route.map(r=>`<li>${esc(r.poste)} — ${esc(r.falla)} ${r.tipo&&r.tipo!=='—'?'<span class="sub">('+esc(r.tipo)+')</span>':''}${r.grupo?' · <b>'+esc(r.grupo)+'</b>':''}${r.obs?'<br><span class="sub">'+esc(r.obs)+'</span>':''}<br><span class="utm">${fe(r)}</span>${r.fotoid?' <a href="'+esc(r.foto)+'" target="_blank" rel="noopener">📷 Ver foto</a>':''}</li>`).join('')+'<li><b>Regreso: Agencia CENTROSUR Biblián</b><br><span class="utm">'+fe(o)+'</span></li>';
-const asg=G?pend.filter(r=>ng(r.grupo)===ng(G)).length:0;$('m2').textContent=(G?'Ruta del grupo '+G+': '+pend.length+' actividad(es) ('+asg+' asignada(s) + '+(pend.length-asg)+' sin grupo). ':'Ruta de todas las pendientes ('+pend.length+'). ')+'Ruta cerrada: sale y regresa a la agencia. Distancia, Traslado y Total con trabajo son estimaciones; Google Maps muestra la distancia y el tiempo reales (y los puntos en latitud/longitud; el listado de arriba los da en UTM).';drawMap()}
+$('m2').textContent='Ruta del grupo '+G+': '+pend.length+' actividad(es) marcada(s) para hoy. Ruta cerrada: sale y regresa a la agencia. Distancia, Traslado y Total con trabajo son estimaciones; Google Maps muestra la distancia y el tiempo reales (y los puntos en latitud/longitud; el listado de arriba los da en UTM).';drawMap()}
 const AG_DEF={lat:-2.7167,lon:-78.8833};
 function agStored(){try{const a=JSON.parse(localStorage.getItem('lum_ag')||'null');return a&&isFinite(a.lat)&&isFinite(a.lon)?a:null}catch(e){return null}}
 function fillAg(){const s=agStored(),a=s||AG_DEF,u=utm(a.lat,a.lon);$('ae').value=u.e.toFixed(1);$('an').value=u.n.toFixed(1);$('am').textContent=s?'Coordenada de la agencia guardada.':'⚠ Coordenada APROXIMADA (centro de Biblián). Ingrese la exacta de la agencia y toque «Guardar partida».'}
@@ -206,9 +223,15 @@ function tramoUrl(k){const C=23,S=route.slice(k*C,k*C+C);if(!S.length)return nul
 function openTramo(k){const u=tramoUrl(k);if(!u)return;const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 function tramos(){const n=Math.ceil(route.length/23),st='display:block;text-align:center;background:var(--ok);color:#fff;border-radius:8px;text-decoration:none;font-weight:600;padding:12px;margin-top:8px';$('tramos').innerHTML=!n?'':Array.from({length:n},(_,k)=>`<a style="${st}" href="${tramoUrl(k).replace(/&/g,'&amp;')}" target="_blank" rel="noopener">🗺 ${n>1?'Tramo '+(k+1)+' de '+n+' · ':''}Ver ruta en Google Maps</a>`).join('')+(n>1?'<div class="msg">Google Maps admite hasta 25 puntos por enlace: abra cada tramo en orden.</div>':'')}
 $('tramos').onclick=e=>{const b=e.target.closest('[data-k]');if(b)openTramo(+b.dataset.k)};
+function rutaOrigen(){return agRead()||agStored()||AG_DEF}
+let autoSig='';
+function autoRuta(){let s=null;try{s=JSON.parse(localStorage.getItem('lum_ruta')||'null')}catch(e){}
+ if(!s||s.d!==hoy())return;const G=$('rg').value.trim();if(!G||ng(G)!==ng(s.g))return;
+ const pr=planRows();if(!pr.length){if(route.length){route=[];drawMap()}autoSig='';return}
+ const sig=pr.map(r=>r.id).sort().join(',')+'|'+G;if(sig===autoSig)return;autoSig=sig;const p=rutaOrigen();calc({lat:p.lat,lon:p.lon});tramos()}
 function avisoPartida(){const s=agStored(),t=agRead();if(!s)return' ⚠ La ruta sale de la coordenada APROXIMADA de la agencia: ingrese la exacta en «Punto de partida inicial» y toque «Guardar partida».';if(t&&(Math.abs(t.lat-s.lat)>1e-6||Math.abs(t.lon-s.lon)>1e-6))return' ⚠ La ruta usa la partida escrita, que aún no está guardada: toque «Guardar partida» para que todos los equipos la usen.';return''}
 $('srv').oninput=()=>{if(route.length&&lastTr!==null)$('kc').textContent=fmt(lastTr+(num($('srv').value)||0)*route.length)};
-$('ruta').onclick=()=>{if(!pendGrupo().length)return $('m2').textContent='No hay actividades pendientes'+($('rg').value.trim()?' para el grupo '+$('rg').value.trim():'')+'.';const p=agRead()||agStored()||AG_DEF;calc({lat:p.lat,lon:p.lon});if(route.length)$('m2').textContent+=avisoPartida();tramos();if(route.length)openTramo(0)};
+$('ruta').onclick=()=>{const G=$('rg').value.trim();if(!planRows().length){route=[];drawMap();return $('m2').textContent=G?'No hay actividades marcadas para hoy del grupo '+G+'. Marque ☑ junto a «Mant.» en la hoja de registros (sección 3) o use «Marcar las pendientes del grupo».':'Ingrese el grupo operativo y marque las actividades de la jornada.'}const p=rutaOrigen();try{localStorage.setItem('lum_ruta',JSON.stringify({d:hoy(),g:G}))}catch(e){}autoSig=planRows().map(r=>r.id).sort().join(',')+'|'+G;calc({lat:p.lat,lon:p.lon});if(route.length)$('m2').textContent+=avisoPartida();tramos();if(route.length)openTramo(0)};
 fillAg();permCheck();setupOut();
 // ---------- Mapa esquemático ----------
 // ---------- Mapa con fondo (Leaflet + OpenStreetMap / satélite) ----------
@@ -229,15 +252,18 @@ function initLM(){const el=$('lmap');el.style.display='block';$('map').style.dis
  LG=L.layerGroup().addTo(LM);
  LM.scrollWheelZoom.disable();LM.on('click',()=>LM.scrollWheelZoom.enable());el.addEventListener('mouseleave',()=>LM.scrollWheelZoom.disable());
  setTimeout(()=>{if(LM)LM.invalidateSize()},60)}
-function drawLM(){LG.clearLayers();const b=[],ok=r=>isFinite(r.lat)&&isFinite(r.lon);
- const path=start&&route.length?[start].concat(route,[start]).filter(ok):[];
- if(path.length>1)L.polyline(path.map(p=>[p.lat,p.lon]),{color:'#1d6fd8',weight:3,dashArray:'6 6',opacity:.9}).addTo(LG);
- rows.filter(ok).forEach(r=>{const i=route.findIndex(x=>x.id===r.id),m=L.circleMarker([r.lat,r.lon],{radius:7,color:'#ffffff',weight:2,fillColor:r.mant==='Ejecutado'?'#1f9d55':'#d93a3a',fillOpacity:1}).addTo(LG);
-  m.bindPopup('<b>'+esc(r.poste)+'</b><br>'+esc(r.falla)+'<br>'+esc(r.mant)+(r.grupo?' · Grupo '+esc(r.grupo):'')+(i>=0?'<br>Orden de visita: '+(i+1):'')+'<br><a href="https://www.google.com/maps/search/?api=1&query='+r.lat+','+r.lon+'" target="_blank" rel="noopener">Abrir en Google Maps</a>');
-  if(i>=0)m.bindTooltip(String(i+1),{permanent:true,direction:'right',offset:[6,0],className:'lnum'});b.push([r.lat,r.lon])});
+function drawLM(){LG.clearLayers();const b=[],ok=r=>isFinite(r.lat)&&isFinite(r.lon),tiene=route.length>0,gris=$('mshow')?$('mshow').checked:true,popup=(r,i)=>'<b>'+esc(r.poste)+'</b><br>'+esc(r.falla)+'<br>'+esc(r.mant)+' · '+(r.grupo?'Grupo '+esc(r.grupo):'Sin grupo asignado')+(i>=0?'<br>Orden de visita: '+(i+1):'')+'<br><a href="https://www.google.com/maps/search/?api=1&query='+r.lat+','+r.lon+'" target="_blank" rel="noopener">Abrir en Google Maps</a>';
+ const path=start&&tiene?[start].concat(route,[start]).filter(ok):[];
+ if(path.length>1)L.polyline(path.map(p=>[p.lat,p.lon]),{color:'#1d6fd8',weight:4,dashArray:'7 7',opacity:.95}).addTo(LG);
+ rows.filter(ok).forEach(r=>{const i=route.findIndex(x=>x.id===r.id);
+  if(tiene&&i<0){if(!gris)return;L.circleMarker([r.lat,r.lon],{radius:5,color:'#ffffff',weight:1,fillColor:'#9aa5b1',fillOpacity:.65}).bindPopup(popup(r,-1)).addTo(LG);return}
+  const m=L.circleMarker([r.lat,r.lon],{radius:7,color:'#ffffff',weight:2,fillColor:r.mant==='Ejecutado'?'#1f9d55':'#d93a3a',fillOpacity:1}).addTo(LG);
+  m.bindPopup(popup(r,i));if(i>=0)m.bindTooltip(String(i+1),{permanent:true,direction:'right',offset:[6,0],className:'lnum'});b.push([r.lat,r.lon])});
  if(start&&ok(start)){L.circleMarker([start.lat,start.lon],{radius:9,color:'#ffffff',weight:2,fillColor:'#1d6fd8',fillOpacity:1}).bindTooltip('Punto de partida').addTo(LG);b.push([start.lat,start.lon])}
- const sig=rows.map(r=>r.id).join(',')+'|'+(start?start.lat+','+start.lon:'')+'|'+route.length;
+ const sig=(tiene?route.map(r=>r.id).join(','):rows.map(r=>r.id).join(','))+'|'+(start?start.lat+','+start.lon:'')+'|'+route.length;
  if(b.length&&sig!==lmSig){lmSig=sig;LM.invalidateSize();LM.fitBounds(b,{padding:[28,28],maxZoom:17})}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(typeof LM!=='undefined'&&LM)LM.invalidateSize();autoRuta();drawMap()}});
+addEventListener('pageshow',()=>{if(typeof LM!=='undefined'&&LM)LM.invalidateSize();autoRuta();drawMap()});
 function drawMap(){if(lmState==='ready'&&LM){try{drawLM();return}catch(e){lmState='fail';$('lmap').style.display='none';$('map').style.display=''}}
  if(lmState==='idle')loadLeaflet();
  drawSvg()}
@@ -246,8 +272,8 @@ if(!pts.length){s.innerHTML='<text x="200" y="150" text-anchor="middle" fill="cu
 const E=pts.map(p=>p.u.e),N=pts.map(p=>p.u.n),x0=Math.min(...E),x1=Math.max(...E),y0=Math.min(...N),y1=Math.max(...N),sp=Math.max(x1-x0,y1-y0,60),m=24,sc=(300-2*m)/sp;
 const X=p=>200+(p.u.e-(x0+x1)/2)*sc,Y=p=>150-(p.u.n-(y0+y1)/2)*sc;let h='';
 const path=start&&route.length?[start].concat(route,[start]):[];if(path.length>1){const q=path.map(p=>({u:utm(p.lat,p.lon)}));h+=`<polyline fill="none" stroke="var(--pr)" stroke-width="2" stroke-dasharray="5 3" points="${q.map(p=>X(p)+','+Y(p)).join(' ')}"/>`}
-pts.forEach(p=>{const c=p.o?'var(--pr)':p.mant==='Ejecutado'?'var(--ok)':'var(--er)',i=route.findIndex(r=>r.id===p.id);
-h+=`<circle cx="${X(p)}" cy="${Y(p)}" r="${p.o?7:5}" fill="${c}" stroke="#fff" stroke-width="1.5"/>`;if(i>=0)h+=`<text x="${X(p)+7}" y="${Y(p)-6}" font-size="10" fill="currentColor">${i+1}</text>`});
+const gris=$('mshow')?$('mshow').checked:true;pts.forEach(p=>{const i=route.findIndex(r=>r.id===p.id),otro=route.length&&!p.o&&i<0;if(otro&&!gris)return;const c=p.o?'var(--pr)':otro?'#9aa5b1':p.mant==='Ejecutado'?'var(--ok)':'var(--er)';
+h+=`<circle cx="${X(p)}" cy="${Y(p)}" r="${p.o?7:otro?3.5:5}" fill="${c}" ${otro?'opacity=".65" ':''}stroke="#fff" stroke-width="1.5"/>`;if(i>=0)h+=`<text x="${X(p)+7}" y="${Y(p)-6}" font-size="10" fill="currentColor">${i+1}</text>`});
 h+=`<text x="8" y="292" font-size="9" fill="currentColor" opacity=".6">Escala ≈ ${Math.round(sp)} m por lado</text>`;s.innerHTML=h}
 // ---------- Exportar ----------
 function table(sep){const H=['N','Número de poste','Latitud','Longitud','UTM Este','UTM Norte','Zona UTM','Tipo de falla / actividad','Mantenimiento ejecutado','Tipo de luminaria','Grupo operativo','Observación','Fecha'];
@@ -270,11 +296,11 @@ if(ok)$('syncdet').textContent='';
 if(was!==ok)render()}
 function apply(srv){const m=merge(srv).sort((a,b)=>a.t-b.t),s=JSON.stringify(m.map(x=>[x.id,x.cat,x.poste,x.lat,x.lon,x.falla,x.mant,x.tipo,x.grupo,x.obs,x.fotoid,x.fotoPend]));rows=m;persist();if(s!==sig){sig=s;render()}}
 function sendable(){return outbox.filter(o=>(o.op!=='foto'||sync.fotos!==false)&&(o.op!=='cfg'||sync.cfg!==false))}
-async function flush(){if(!sync.on||sync.bad||sync.busy)return;const ns=sendable(),nf=ns.filter(o=>o.op!=='foto'),sent=nf.length?nf:ns.slice(0,1);if(!sent.length)return;sync.busy=true;let more=false;try{const j=await req(sync.url,{method:'POST',body:JSON.stringify({key:sync.key,ops:sent}),redirect:'follow'});if(!j.ok)throw new Error(j.error||'error');sync.fotos=!!j.fotos;sync.cfg=!!j.cfg;outbox=outbox.filter(o=>!sent.some(s=>s.q===o.q&&(s.op==='foto'?sync.fotos:s.op==='cfg'?sync.cfg:true)));if(j.config)aplicaCfg(j.config);sync.warn=(j.errs&&j.errs.length)?j.errs[0]:'';apply(j.rows);setSt(true);more=sendable().length>0}catch(e){setSt(false,e)}sync.busy=false;if(more)flush()}
+async function flush(){if(!sync.on||sync.bad||sync.busy)return;const ns=sendable(),nf=ns.filter(o=>o.op!=='foto'),sent=nf.length?nf:ns.slice(0,1);if(!sent.length)return;sync.busy=true;let more=false;try{const j=await req(sync.url,{method:'POST',body:JSON.stringify({key:sync.key,ops:sent}),redirect:'follow'});if(!j.ok)throw new Error(j.error||'error');sync.fotos=!!j.fotos;sync.cfg=!!j.cfg;sync.plan=!!j.plan;outbox=outbox.filter(o=>!sent.some(s=>s.q===o.q&&(s.op==='foto'?sync.fotos:s.op==='cfg'?sync.cfg:true)));if(j.config)aplicaCfg(j.config);sync.warn=(j.errs&&j.errs.length)?j.errs[0]:'';apply(j.rows);setSt(true);more=sendable().length>0}catch(e){setSt(false,e)}sync.busy=false;if(more)flush()}
 function firstConnect(){if(localStorage.getItem('lum_synced'))return;
 if(rows.length&&confirm('Este navegador tiene '+rows.length+' registro(s) guardados solo en este teléfono y que no están en la hoja.\n\n¿Subirlos a la hoja compartida?\n\nAceptar = subirlos · Cancelar = descartarlos y usar solo lo de la hoja')){rows.forEach(r=>outbox.push({op:'set',row:r,q:qid()}))}
 try{localStorage.setItem('lum_synced','1')}catch(e){}}
-async function poll(){if(!sync.on||sync.bad||sync.busy)return;if(sendable().length)return flush();sync.busy=true;try{const j=await req(sync.url+(sync.url.indexOf('?')>=0?'&':'?')+'key='+encodeURIComponent(sync.key),{redirect:'follow'});if(!j.ok)throw new Error(j.error||'error');sync.fotos=!!j.fotos;sync.cfg=!!j.cfg;firstConnect();apply(j.rows);aplicaCfg(j.config||{});setSt(true)}catch(e){setSt(false,e)}sync.busy=false;if(sendable().length)flush()}
+async function poll(){if(!sync.on||sync.bad||sync.busy)return;if(sendable().length)return flush();sync.busy=true;try{const j=await req(sync.url+(sync.url.indexOf('?')>=0?'&':'?')+'key='+encodeURIComponent(sync.key),{redirect:'follow'});if(!j.ok)throw new Error(j.error||'error');sync.fotos=!!j.fotos;sync.cfg=!!j.cfg;sync.plan=!!j.plan;firstConnect();apply(j.rows);aplicaCfg(j.config||{});setSt(true)}catch(e){setSt(false,e)}sync.busy=false;if(sendable().length)flush()}
 function cfgLoad(){let c={};try{c=JSON.parse(localStorage.getItem('lum_sync')||'{}')}catch(e){}sync.url=(c.url||SYNC_URL_DEF||'').trim();sync.key=(c.key||'').trim();sync.on=!!(sync.url&&sync.key);sync.bad=false;$('cu').value=sync.url;$('ck').value=sync.key}
 function startSync(){if(!sync.on)return;if(!timer){timer=setInterval(poll,8000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});window.addEventListener('online',()=>{poll()})}poll()}
 $('cs').onclick=()=>{const u=$('cu').value.trim(),k=$('ck').value.trim();if(!/^https:\/\/script\.google\.com\//.test(u))return $('syncst').textContent='⚠ El enlace debe empezar por https://script.google.com/…';if(!k)return $('syncst').textContent='⚠ Ingrese la clave de acceso.';
