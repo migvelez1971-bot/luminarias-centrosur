@@ -184,8 +184,15 @@ function saveMany(rs){rs.forEach(r=>{rows=rows.filter(x=>x.id!==r.id);rows.push(
 function togglePlan(id,chk){const r=rows.find(x=>x.id===id);if(!r)return;const G=canonG($('rg').value);
  if(!chk){saveMany([Object.assign({},r,{plan:''})]);return}
  if(!G){alert('Ingrese primero el grupo operativo en la sección 2 («Ingrese grupo operativo:»).');render();return}
- if(r.grupo&&ng(r.grupo)!==ng(G)&&!confirm('Esta actividad ya está asignada al grupo '+r.grupo+'.\n\n¿Desea asignar a otro grupo operativo?')){render();return}
+ if(r.grupo&&ng(r.grupo)!==ng(G)){render();dlgAsignar(r,g=>{if(g!==null)saveMany([Object.assign({},r,{grupo:g,plan:hoy()})])});return}
  saveMany([Object.assign({},r,{grupo:G,plan:hoy()})])}
+function dlgAsignar(r,done){closeEd();const d=document.createElement('div');d.id='ed';d.className='ed';
+ d.innerHTML=`<div class="card"><h2>Actividad ya asignada</h2><div class="sub" style="text-align:left;margin-bottom:8px">${esc(r.poste)} — ${esc(r.falla)}</div><div style="font-size:15px;margin:0 0 14px">Esta actividad ya está asignada al grupo <b>${esc(r.grupo)}</b>.<br>¿Desea asignar a otro grupo operativo?</div><div class="g2"><button type="button" id="ga1">Sí</button><button type="button" class="s" id="ga2">No</button></div></div>`;
+ document.body.appendChild(d);
+ $('ga2').onclick=()=>{closeEd();done(null)};
+ $('ga1').onclick=()=>{d.querySelector('.card').innerHTML=`<h2>Asignar a otro grupo operativo</h2><div class="sub" style="text-align:left;margin-bottom:8px">${esc(r.poste)} — ${esc(r.falla)} · grupo actual ${esc(r.grupo)}</div><label>Nuevo grupo operativo</label><input id="ga0" list="dg" autocomplete="off" autocapitalize="characters" placeholder="Ej. 41A"><div class="msg" id="gam" style="margin-top:6px">Se asignará la actividad a este grupo y quedará marcada para hoy.</div><div class="g2" style="margin-top:12px"><button type="button" id="ga3">Guardar</button><button type="button" class="s" id="ga4">Cancelar</button></div>`;
+  const guardar=()=>{const g=$('ga0').value.trim();if(!g){$('ga0').style.borderColor='var(--er)';$('gam').textContent='Ingrese el número o nombre del grupo operativo.';$('gam').style.color='var(--er)';$('ga0').focus();return}closeEd();done(canonG(g))};
+  $('ga3').onclick=guardar;$('ga4').onclick=()=>{closeEd();done(null)};$('ga0').onkeydown=e=>{if(e.key==='Enter')guardar()};$('ga0').focus()}}
 $('pAll').onclick=()=>{const G=canonG($('rg').value);if(!G)return alert('Ingrese primero el grupo operativo.');const k=ng(G),d=hoy(),L=rows.filter(r=>r.mant!=='Ejecutado'&&ng(r.grupo)===k&&r.plan!==d);
  if(!L.length)return alert('No hay actividades pendientes asignadas al grupo '+G+' que falten por marcar. Para incluir otras, márquelas una por una en la hoja de registros (se asignarán a este grupo).');
  saveMany(L.map(r=>Object.assign({},r,{plan:d})))};
