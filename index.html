@@ -184,7 +184,7 @@ function saveMany(rs){rs.forEach(r=>{rows=rows.filter(x=>x.id!==r.id);rows.push(
 function togglePlan(id,chk){const r=rows.find(x=>x.id===id);if(!r)return;const G=canonG($('rg').value);
  if(!chk){saveMany([Object.assign({},r,{plan:''})]);return}
  if(!G){alert('Ingrese primero el grupo operativo en la sección 2 («Ingrese grupo operativo:»).');render();return}
- if(r.grupo&&ng(r.grupo)!==ng(G)&&!confirm('Esta actividad está asignada al grupo '+r.grupo+'.\n\nCada actividad pertenece a un solo grupo. ¿Reasignarla al grupo '+G+' y marcarla para hoy?')){render();return}
+ if(r.grupo&&ng(r.grupo)!==ng(G)&&!confirm('Esta actividad ya está asignada al grupo '+r.grupo+'.\n\n¿Desea asignar a otro grupo operativo?')){render();return}
  saveMany([Object.assign({},r,{grupo:G,plan:hoy()})])}
 $('pAll').onclick=()=>{const G=canonG($('rg').value);if(!G)return alert('Ingrese primero el grupo operativo.');const k=ng(G),d=hoy(),L=rows.filter(r=>r.mant!=='Ejecutado'&&ng(r.grupo)===k&&r.plan!==d);
  if(!L.length)return alert('No hay actividades pendientes asignadas al grupo '+G+' que falten por marcar. Para incluir otras, márquelas una por una en la hoja de registros (se asignarán a este grupo).');
