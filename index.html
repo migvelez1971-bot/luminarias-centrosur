@@ -70,6 +70,8 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <div class="msg" id="pcount"></div>
 <datalist id="dg"></datalist>
 <div class="kpi"><div><b id="kd">—</b><span>Distancia</span></div><div><b id="kt">—</b><span>Traslado</span></div><div><b id="kc">—</b><span>Total con trabajo</span></div></div>
+<div class="row" style="margin-top:10px"><button type="button" class="s sm" id="arToggle">👁 Áreas: visibles</button><button type="button" class="s sm" id="arRefresh">🔄 Refrescar áreas</button></div>
+<div id="arLeg" style="font-size:13px;margin-top:6px"></div><div class="msg" id="arMsg"></div>
 <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600;font-size:14px"><input type="checkbox" id="polyChk" style="width:auto;margin:0"> ✏️ Asignar por polígono (dibujar un área en el mapa)</label>
 <div id="polyBar" style="display:none;margin:6px 0"><div class="msg" id="pmsg"></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px"><button type="button" class="s" id="polyUndo" style="font-size:13px;padding:9px 4px">↩ Deshacer</button><button type="button" id="polyOk" style="font-size:13px;padding:9px 4px">✔ Cerrar y asignar</button><button type="button" class="s" id="polyCancel" style="font-size:13px;padding:9px 4px">✖ Cancelar</button></div></div>
 <div id="lmap" style="display:none;height:340px;border:1px solid var(--bd);border-radius:12px;overflow:hidden;position:relative;z-index:0"></div>
@@ -272,7 +274,7 @@ const autoGpsP=()=>{if(!autoTriedP&&!$('ae').value&&!$('an').value){autoTriedP=t
 ['ae','an'].forEach(i=>{$(i).addEventListener('focus',autoGpsP);$(i).addEventListener('click',autoGpsP);$(i).addEventListener('input',()=>{if(!$('ae').value&&!$('an').value){autoTriedP=false;return}const q=agRead();if(q){part={modo:'manual',nombre:'Punto ingresado manualmente',lat:q.lat,lon:q.lon};partSave();$('asel').value='';$('am').textContent='Punto de partida ingresado manualmente.';recalcRuta()}})});
 function tramoUrl(k){const C=23,S=route.slice(k*C,k*C+C);if(!S.length)return null;const last=(k+1)*C>=route.length,P=[k?route[k*C-1]:start].concat(S,last?[start]:[]);return 'https://www.google.com/maps/dir/'+P.map(p=>p.lat.toFixed(6)+','+p.lon.toFixed(6)).join('/')+'/data=!4m2!4m1!3e0'}
 function openTramo(k){const u=tramoUrl(k);if(!u)return;const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
-function tramos(){const n=Math.ceil(route.length/23),st='display:block;text-align:center;background:var(--ok);color:#fff;border-radius:8px;text-decoration:none;font-weight:600;padding:12px;margin-top:8px';$('tramos').innerHTML=!n?'':Array.from({length:n},(_,k)=>`<a style="${st}" href="${tramoUrl(k).replace(/&/g,'&amp;')}" target="_blank" rel="noopener">🗺 ${n>1?'Tramo '+(k+1)+' de '+n+' · ':''}Ver ruta en Google Maps</a>`).join('')+(n>1?'<div class="msg">Google Maps admite hasta 25 puntos por enlace: abra cada tramo en orden.</div>':'')}
+function tramos(){try{arRoute()}catch(e){}const n=Math.ceil(route.length/23),st='display:block;text-align:center;background:var(--ok);color:#fff;border-radius:8px;text-decoration:none;font-weight:600;padding:12px;margin-top:8px';$('tramos').innerHTML=!n?'':Array.from({length:n},(_,k)=>`<a style="${st}" href="${tramoUrl(k).replace(/&/g,'&amp;')}" target="_blank" rel="noopener">🗺 ${n>1?'Tramo '+(k+1)+' de '+n+' · ':''}Ver ruta en Google Maps</a>`).join('')+(n>1?'<div class="msg">Google Maps admite hasta 25 puntos por enlace: abra cada tramo en orden.</div>':'')}
 $('tramos').onclick=e=>{const b=e.target.closest('[data-k]');if(b)openTramo(+b.dataset.k)};
 function rutaOrigen(){const q=agRead();return q||(part?{lat:part.lat,lon:part.lon}:null)}
 let autoSig='';
@@ -289,7 +291,7 @@ $('ruta').onclick=()=>{const G=$('rg').value.trim();if(!planRows().length){route
 agOpciones();fillPart();permCheck();setupOut();
 // ---------- Mapa esquemático ----------
 // ---------- Mapa con fondo (Leaflet + OpenStreetMap / satélite) ----------
-let LM=null,LG=null,lmState='idle',lmSig=null,LP=null,polyOn=false,polyPts=[];
+let LM=null,LG=null,lmState='idle',lmSig=null,LP=null,LA=null,polyOn=false,polyPts=[];
 const LCDN=['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/','https://unpkg.com/leaflet@1.9.4/dist/'];
 function loadLeaflet(i){i=i||0;if(i===0){if(lmState!=='idle')return;lmState='loading'}
  if(i>=LCDN.length){lmState='fail';return}
@@ -303,10 +305,10 @@ function initLM(){const el=$('lmap');el.style.display='block';$('map').style.dis
   osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
  LM=L.map(el,{layers:[calles]}).setView([-2.7167,-78.8833],13);
  L.control.layers({'Calles':calles,'Satélite':sat,'OpenStreetMap':osm},null,{position:'topright',collapsed:true}).addTo(LM);
- LG=L.layerGroup().addTo(LM);LP=L.layerGroup().addTo(LM);LM.on('click',e=>{if(polyOn)polyAdd(e.latlng)});
+ LA=L.layerGroup().addTo(LM);LG=L.layerGroup().addTo(LM);LP=L.layerGroup().addTo(LM);LM.on('click',e=>{if(polyOn)polyAdd(e.latlng)});
  LM.scrollWheelZoom.disable();LM.on('click',()=>LM.scrollWheelZoom.enable());el.addEventListener('mouseleave',()=>LM.scrollWheelZoom.disable());
  setTimeout(()=>{if(LM)LM.invalidateSize()},60)}
-function drawLM(){LG.clearLayers();const b=[],ok=r=>isFinite(r.lat)&&isFinite(r.lon),tiene=route.length>0,gris=$('mshow')?$('mshow').checked:true,popup=(r,i)=>'<b>'+esc(r.poste)+'</b><br>'+esc(r.falla)+'<br>'+esc(r.mant)+' · '+(r.grupo?'Grupo '+esc(r.grupo):'Sin grupo asignado')+(i>=0?'<br>Orden de visita: '+(i+1):'')+'<br><a href="https://www.google.com/maps/search/?api=1&query='+r.lat+','+r.lon+'" target="_blank" rel="noopener">Abrir en Google Maps</a>';
+function drawLM(){try{drawAreas()}catch(e){}LG.clearLayers();const b=[],ok=r=>isFinite(r.lat)&&isFinite(r.lon),tiene=route.length>0,gris=$('mshow')?$('mshow').checked:true,popup=(r,i)=>'<b>'+esc(r.poste)+'</b><br>'+esc(r.falla)+'<br>'+esc(r.mant)+' · '+(r.grupo?'Grupo '+esc(r.grupo):'Sin grupo asignado')+(i>=0?'<br>Orden de visita: '+(i+1):'')+'<br><a href="https://www.google.com/maps/search/?api=1&query='+r.lat+','+r.lon+'" target="_blank" rel="noopener">Abrir en Google Maps</a>';
  const path=start&&tiene?[start].concat(route,[start]).filter(ok):[];
  if(path.length>1)L.polyline(path.map(p=>[p.lat,p.lon]),{color:'#1d6fd8',weight:4,dashArray:'7 7',opacity:.95}).addTo(LG);
  rows.filter(ok).forEach(r=>{const i=route.findIndex(x=>x.id===r.id);
@@ -338,7 +340,8 @@ function dlgPoly(G,L,sin,mis,otr){closeEd();const d=document.createElement('div'
  document.body.appendChild(d);$('pg2').onclick=closeEd;
  $('pg1').onclick=()=>{const incl=!otr.length||$('pgo').checked,hm=$('pgh').checked,S=L.filter(r=>incl||!ng(r.grupo)||ng(r.grupo)===ng(G));closeEd();
   saveMany(S.map(r=>Object.assign({},r,{grupo:G,plan:hm?hoy():r.plan})));
-  polyPts=[];polyDraw();$('pmsg').style.color='var(--ok)';$('pmsg').textContent='✔ '+S.length+' actividad(es) asignada(s) al grupo '+G+(hm?' y marcada(s) para hoy':'')+'. Dibuje otra área o desmarque la casilla.'}}
+  {const e=arEntry(G);e.polys.push(polyPts.slice());arRebuild(G);areasSave()}
+  polyPts=[];polyDraw();drawAreas();$('pmsg').style.color='var(--ok)';$('pmsg').textContent='✔ '+S.length+' actividad(es) asignada(s) al grupo '+G+(hm?' y marcada(s) para hoy':'')+'. Dibuje otra área o desmarque la casilla.';dlgResumen()}}
 $('polyChk').onchange=e=>polySet(e.target.checked);
 $('polyUndo').onclick=()=>{polyPts.pop();polyDraw()};
 $('polyCancel').onclick=()=>{$('polyChk').checked=false;polySet(false)};
@@ -364,6 +367,40 @@ function dlgResumen(){closeEd();const g=ng($('rg').value),G=canonG($('rg').value
   +'<button type="button" id="rs1" style="margin-top:12px">Cerrar</button></div>';
  document.body.appendChild(d);$('rs1').onclick=closeEd}
 $('pSum').onclick=dlgResumen;
+// ---------- Áreas de trabajo del día (por grupo) ----------
+const AR_COL=['#2563eb','#16a34a','#9333ea','#ea580c','#0891b2','#db2777','#ca8a04','#475569'];
+let AR_ON=true;try{AR_ON=localStorage.getItem('lum_areas_on')!=='0'}catch(e){}
+function areasLoad(){try{const a=JSON.parse(localStorage.getItem('lum_areas')||'null');if(a&&a.fecha===hoy()&&a.g)return a}catch(e){}return{fecha:hoy(),g:{}}}
+let AREAS=areasLoad();
+function areasSave(){try{localStorage.setItem('lum_areas',JSON.stringify(AREAS))}catch(e){}}
+function areasDay(){if(AREAS.fecha!==hoy()){AREAS={fecha:hoy(),g:{}};areasSave();return true}return false}
+function arEntry(G){return AREAS.g[G]||(AREAS.g[G]={c:AR_COL[Object.keys(AREAS.g).length%AR_COL.length],polys:[],auto:null})}
+function inPoly(poly,lat,lon){let ins=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const yi=poly[i][0],xi=poly[i][1],yj=poly[j][0],xj=poly[j][1];if(((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/(yj-yi)+xi))ins=!ins}return ins}
+function hull(P){const p=P.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0]);if(p.length<3)return p;const cr=(o,a,b)=>(a[1]-o[1])*(b[0]-o[0])-(a[0]-o[0])*(b[1]-o[1]);const lo=[];for(const q of p){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],q)<=0)lo.pop();lo.push(q)}const up=[];for(let i=p.length-1;i>=0;i--){const q=p[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],q)<=0)up.pop();up.push(q)}up.pop();lo.pop();return lo.concat(up)}
+function padHull(P){const d=.0009,q=[];P.forEach(a=>q.push([a[0]+d,a[1]+d],[a[0]+d,a[1]-d],[a[0]-d,a[1]+d],[a[0]-d,a[1]-d]));return hull(q)}
+function arPts(G){const k=ng(G);return rows.filter(r=>r.mant!=='Ejecutado'&&r.plan===hoy()&&ng(r.grupo)===k&&isFinite(r.lat)&&isFinite(r.lon)).map(r=>[+r.lat,+r.lon])}
+function arRebuild(G){const e=arEntry(G),P=arPts(G);
+ if(e.polys.length){const out=P.filter(q=>!e.polys.some(pl=>inPoly(pl,q[0],q[1])));e.auto=out.length?padHull(out):null}
+ else e.auto=P.length?padHull(P):null;
+ if(!e.polys.length&&!e.auto)delete AREAS.g[G]}
+function arRoute(){areasDay();const G=canonG($('rg').value);if(!G||!route.length)return;arRebuild(G);areasSave();drawAreas()}
+function drawAreas(){areasDay();if(LA)LA.clearLayers();let h='';
+ Object.keys(AREAS.g).sort().forEach(G=>{const e=AREAS.g[G],n=arPts(G).length;
+  h+='<span style="margin-right:12px;white-space:nowrap"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:'+e.c+';margin-right:4px;vertical-align:-1px"></span>'+esc(G)+' ('+n+')</span>';
+  if(!AR_ON||!LA)return;
+  const sh=e.polys.map(q=>[q,false]).concat(e.auto?[[e.auto,e.polys.length>0]]:[]);
+  sh.forEach(x=>L.polygon(x[0],{color:e.c,weight:2.5,fillColor:e.c,fillOpacity:.13,dashArray:x[1]?'6 5':null,interactive:false}).addTo(LA));
+  const f=sh.length&&sh[0][0];if(f&&f.length){let la=0,lo=0;f.forEach(q=>{la+=q[0];lo+=q[1]});la/=f.length;lo/=f.length;
+   L.marker([la,lo],{icon:L.divIcon({className:'',iconSize:[0,0],html:'<div style="transform:translate(-50%,-50%);display:inline-block;background:'+e.c+';color:#fff;font-weight:700;font-size:12px;padding:2px 8px;border-radius:10px;border:2px solid #fff;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.4)">'+esc(G)+' · '+n+'</div>'}),interactive:false}).addTo(LA)}});
+ $('arLeg').innerHTML=h||'<span class="sub">Sin áreas definidas hoy. Se crean al asignar por polígono o al calcular la ruta de un grupo.</span>';
+ $('arToggle').textContent=AR_ON?'👁 Áreas: visibles':'🚫 Áreas: ocultas'}
+$('arToggle').onclick=()=>{AR_ON=!AR_ON;try{localStorage.setItem('lum_areas_on',AR_ON?'1':'0')}catch(e){}drawAreas()};
+$('arRefresh').onclick=()=>{areasDay();const gs=new Set(Object.keys(AREAS.g));rows.forEach(r=>{if(r.mant!=='Ejecutado'&&r.plan===hoy()&&r.grupo)gs.add(canonG(r.grupo))});
+ gs.forEach(G=>arRebuild(G));areasSave();drawAreas();const n=Object.keys(AREAS.g).length;
+ $('arMsg').style.color='var(--ok)';$('arMsg').textContent='✔ Áreas actualizadas con las actividades marcadas hoy ('+n+' grupo'+(n===1?'':'s')+').';setTimeout(()=>{$('arMsg').textContent=''},6000)};
+setInterval(()=>{if(areasDay())drawAreas()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&areasDay())drawAreas()});
+drawAreas();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(typeof LM!=='undefined'&&LM)LM.invalidateSize();autoRuta();drawMap()}});
 addEventListener('pageshow',()=>{if(typeof LM!=='undefined'&&LM)LM.invalidateSize();autoRuta();drawMap()});
 function drawMap(){if(lmState==='ready'&&LM){try{drawLM();return}catch(e){lmState='fail';$('lmap').style.display='none';$('map').style.display=''}}
