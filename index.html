@@ -66,7 +66,7 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <div class="msg" id="am">Seleccione una agencia, o toque Este/Norte para cargar su ubicación actual.</div>
 <div style="margin-top:8px"><label>Tiempo promedio de actividad <span style="font-size:12px">(min)</span></label><input id="srv" type="number" value="15" min="0" inputmode="numeric"></div>
 <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px;align-items:end;margin-top:8px"><div><label>Ingrese grupo operativo:</label><input id="rg" list="dg" autocomplete="off" autocapitalize="characters" placeholder="Ej. 41A — vacío = todas las pendientes" title="Vacío = todas las pendientes"></div><button id="ruta" type="button" style="font-size:14px;padding:9px 6px">⚡ Calcular ruta y abrir en Google Maps</button></div>
-<div class="row" style="margin-top:8px"><button type="button" class="s sm" id="pAll">☑ Marcar las pendientes del grupo</button><button type="button" class="s sm" id="pNone">☐ Quitar marcas de hoy</button></div>
+<div class="row" style="margin-top:8px"><button type="button" class="s sm" id="pAll">☑ Marcar las pendientes del grupo</button><button type="button" class="s sm" id="pNone">☐ Quitar marcas de hoy</button><button type="button" class="s sm" id="pSum">📋 Resumen de actividades</button></div>
 <div class="msg" id="pcount"></div>
 <datalist id="dg"></datalist>
 <div class="kpi"><div><b id="kd">—</b><span>Distancia</span></div><div><b id="kt">—</b><span>Traslado</span></div><div><b id="kc">—</b><span>Total con trabajo</span></div></div>
@@ -347,6 +347,23 @@ $('polyOk').onclick=()=>{const G=canonG($('rg').value);
  if(polyPts.length<3){$('pmsg').style.color='var(--er)';$('pmsg').textContent='Marque al menos 3 vértices para cerrar el área.';return}
  const K=ng(G),L=rows.filter(r=>r.mant!=='Ejecutado'&&isFinite(r.lat)&&isFinite(r.lon)&&polyIn(+r.lat,+r.lon));
  dlgPoly(G,L,L.filter(r=>!ng(r.grupo)),L.filter(r=>ng(r.grupo)===K),L.filter(r=>ng(r.grupo)&&ng(r.grupo)!==K))};
+// ---------- Resumen de actividades marcadas para hoy ----------
+function dlgResumen(){closeEd();const g=ng($('rg').value),G=canonG($('rg').value);
+ const S=rows.filter(r=>r.mant!=='Ejecutado'&&r.plan===hoy()&&(!g||ng(r.grupo)===g));
+ const CN={luminaria:'Luminaria',redes:'Mtto. de redes',comercial:'Act. comercial',incidente:'Incidentes'},CO=['luminaria','redes','comercial','incidente'];
+ const M={};S.forEach(r=>{const c=CO.includes(r.cat)?r.cat:'luminaria',f=String(r.falla||'').trim()||'(sin especificar)',k=c+'|'+f;(M[k]=M[k]||{c:c,f:f,n:0}).n++});
+ const L=Object.values(M).sort((a,b)=>CO.indexOf(a.c)-CO.indexOf(b.c)||b.n-a.n||a.f.localeCompare(b.f));
+ const th='text-align:left;padding:6px 8px;border-bottom:2px solid var(--bd,#d0d7de);font-size:13px',td='padding:6px 8px;border-bottom:1px solid var(--bd,#e5e7eb);font-size:14px;vertical-align:top';
+ const d=document.createElement('div');d.id='ed';d.className='ed';
+ const tit='Resumen de actividades'+(g?' — grupo '+esc(G):' — todos los grupos');
+ d.innerHTML='<div class="card"><h2>'+tit+'</h2>'+(L.length
+  ?'<div class="sub" style="margin-bottom:8px">Marcadas para hoy, pendientes de ejecutar.</div><div style="max-height:55vh;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="'+th+'">Tipo de actividad</th><th style="'+th+'">Tipo de falla</th><th style="'+th+';text-align:right">Cantidad</th></tr></thead><tbody>'
+   +L.map(x=>'<tr><td style="'+td+'">'+esc(CN[x.c])+'</td><td style="'+td+'">'+esc(x.f)+'</td><td style="'+td+';text-align:right;font-weight:700">'+x.n+'</td></tr>').join('')
+   +'<tr><td style="'+td+';font-weight:700" colspan="2">Total</td><td style="'+td+';text-align:right;font-weight:700">'+S.length+'</td></tr></tbody></table></div>'
+  :'<div style="font-size:15px;margin:0 0 12px">No hay actividades marcadas para hoy'+(g?' en el grupo '+esc(G):'')+'. Use «☑ Marcar las pendientes del grupo» o asigne un área por polígono.</div>')
+  +'<button type="button" id="rs1" style="margin-top:12px">Cerrar</button></div>';
+ document.body.appendChild(d);$('rs1').onclick=closeEd}
+$('pSum').onclick=dlgResumen;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(typeof LM!=='undefined'&&LM)LM.invalidateSize();autoRuta();drawMap()}});
 addEventListener('pageshow',()=>{if(typeof LM!=='undefined'&&LM)LM.invalidateSize();autoRuta();drawMap()});
 function drawMap(){if(lmState==='ready'&&LM){try{drawLM();return}catch(e){lmState='fail';$('lmap').style.display='none';$('map').style.display=''}}
