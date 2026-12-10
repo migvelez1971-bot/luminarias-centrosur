@@ -74,7 +74,7 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <svg class="map" id="map" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"></svg>
 <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:400;font-size:13px"><input type="checkbox" id="mshow" checked style="width:auto;margin:0"> Mostrar en gris las demás actividades (no incluidas en la ruta)</label>
 <div class="msg">Al calcular la ruta se destacan solo las actividades marcadas para hoy del grupo indicado (numeradas, en orden de visita); las demás quedan en gris. Verde = ejecutado, azul = punto de partida. Toque un punto para ver su detalle y use el botón de capas (arriba a la derecha) para cambiar el fondo.</div>
-<ol id="orden"></ol><div id="tramos"></div><div class="msg" id="m2"></div></section>
+<ol id="orden"></ol><div id="tramos"></div><button type="button" class="s" id="rnew" style="display:none;width:100%;margin-top:8px">🔄 Nueva ruta: limpiar y elegir otro grupo</button><div class="msg" id="m2"></div></section>
 
 <section class="card wide"><h2>3. Hoja de registros <span class="sub" id="cnt"></span></h2>
 <div class="row"><button class="s" id="csv" type="button">⬇ Descargar CSV (Excel/Sheets)</button><button class="s" id="cp" type="button">Copiar para pegar en Sheets</button></div>
@@ -189,11 +189,11 @@ function togglePlan(id,chk){const r=rows.find(x=>x.id===id);if(!r)return;const G
  if(r.grupo&&ng(r.grupo)!==ng(G)){render();dlgAsignar(r,G,g=>{if(g!==null)saveMany([Object.assign({},r,{grupo:g,plan:hoy()})])});return}
  saveMany([Object.assign({},r,{grupo:G,plan:hoy()})])}
 function dlgAsignar(r,G,done){closeEd();const d=document.createElement('div');d.id='ed';d.className='ed';
- d.innerHTML=`<div class="card"><h2>Actividad ya asignada</h2><div class="sub" style="text-align:left;margin-bottom:8px">${esc(r.poste)} — ${esc(r.falla)}</div><div style="font-size:15px;margin:0 0 14px">Esta actividad ya está asignada al grupo <b>${esc(r.grupo)}</b>.<br>¿Desea asignar a otro grupo operativo?</div><div class="g2"><button type="button" id="ga1">Sí</button><button type="button" class="s" id="ga2">No</button></div><div class="msg" style="margin-top:10px"><b>Sí:</b> podrá indicar otro grupo.<br><b>No:</b> se asigna al grupo <b>${esc(G)}</b> indicado en la sección 2 y queda marcada para hoy.</div></div>`;
+ d.innerHTML=`<div class="card"><h2>Actividad ya asignada</h2><div class="sub" style="text-align:left;margin-bottom:8px">${esc(r.poste)} — ${esc(r.falla)}</div><div style="font-size:15px;margin:0 0 14px">Esta actividad ya está asignada al grupo <b>${esc(r.grupo)}</b>.<br>¿Desea asignar a otro grupo operativo?</div><div class="g2"><button type="button" id="ga1">Sí</button><button type="button" class="s" id="ga2">No</button></div><div class="msg" style="margin-top:10px"><b>Sí:</b> podrá indicar otro grupo.<br><b>No:</b> se mantiene en el grupo <b>${esc(r.grupo)}</b> y queda marcada para hoy.</div></div>`;
  document.body.appendChild(d);
  const kd=e=>{if(!$('ed')){document.removeEventListener('keydown',kd);return}if(e.key==='Escape'){document.removeEventListener('keydown',kd);closeEd();done(null)}};document.addEventListener('keydown',kd);
  d.addEventListener('click',e=>{if(e.target===d){closeEd();done(null)}});
- $('ga2').onclick=()=>{closeEd();done(G)};
+ $('ga2').onclick=()=>{closeEd();done(r.grupo)};
  $('ga1').onclick=()=>{d.querySelector('.card').innerHTML=`<h2>Asignar a otro grupo operativo</h2><div class="sub" style="text-align:left;margin-bottom:8px">${esc(r.poste)} — ${esc(r.falla)} · grupo actual ${esc(r.grupo)}</div><label>Nuevo grupo operativo</label><input id="ga0" list="dg" autocomplete="off" autocapitalize="characters" placeholder="Ej. 41A"><div class="msg" id="gam" style="margin-top:6px">Se asignará la actividad a este grupo y quedará marcada para hoy.</div><div class="g2" style="margin-top:12px"><button type="button" id="ga3">Guardar</button><button type="button" class="s" id="ga4">Cancelar</button></div>`;
   const guardar=()=>{const g=$('ga0').value.trim();if(!g){$('ga0').style.borderColor='var(--er)';$('gam').textContent='Ingrese el número o nombre del grupo operativo.';$('gam').style.color='var(--er)';$('ga0').focus();return}closeEd();done(canonG(g))};
   $('ga3').onclick=guardar;$('ga4').onclick=()=>{closeEd();done(null)};$('ga0').onkeydown=e=>{if(e.key==='Enter')guardar()};$('ga0').focus()}}
@@ -257,7 +257,7 @@ const autoGpsP=()=>{if(!autoTriedP&&!$('ae').value&&!$('an').value){autoTriedP=t
 ['ae','an'].forEach(i=>{$(i).addEventListener('focus',autoGpsP);$(i).addEventListener('click',autoGpsP);$(i).addEventListener('input',()=>{if(!$('ae').value&&!$('an').value){autoTriedP=false;return}const q=agRead();if(q){part={modo:'manual',nombre:'Punto ingresado manualmente',lat:q.lat,lon:q.lon};partSave();$('asel').value='';$('am').textContent='Punto de partida ingresado manualmente.';recalcRuta()}})});
 function tramoUrl(k){const C=23,S=route.slice(k*C,k*C+C);if(!S.length)return null;const last=(k+1)*C>=route.length,P=[k?route[k*C-1]:start].concat(S,last?[start]:[]);return 'https://www.google.com/maps/dir/'+P.map(p=>p.lat.toFixed(6)+','+p.lon.toFixed(6)).join('/')+'/data=!4m2!4m1!3e0'}
 function openTramo(k){const u=tramoUrl(k);if(!u)return;const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
-function tramos(){const n=Math.ceil(route.length/23),st='display:block;text-align:center;background:var(--ok);color:#fff;border-radius:8px;text-decoration:none;font-weight:600;padding:12px;margin-top:8px';$('tramos').innerHTML=!n?'':Array.from({length:n},(_,k)=>`<a style="${st}" href="${tramoUrl(k).replace(/&/g,'&amp;')}" target="_blank" rel="noopener">🗺 ${n>1?'Tramo '+(k+1)+' de '+n+' · ':''}Ver ruta en Google Maps</a>`).join('')+(n>1?'<div class="msg">Google Maps admite hasta 25 puntos por enlace: abra cada tramo en orden.</div>':'')}
+function tramos(){$('rnew').style.display=route.length?'block':'none';const n=Math.ceil(route.length/23),st='display:block;text-align:center;background:var(--ok);color:#fff;border-radius:8px;text-decoration:none;font-weight:600;padding:12px;margin-top:8px';$('tramos').innerHTML=!n?'':Array.from({length:n},(_,k)=>`<a style="${st}" href="${tramoUrl(k).replace(/&/g,'&amp;')}" target="_blank" rel="noopener">🗺 ${n>1?'Tramo '+(k+1)+' de '+n+' · ':''}Ver ruta en Google Maps</a>`).join('')+(n>1?'<div class="msg">Google Maps admite hasta 25 puntos por enlace: abra cada tramo en orden.</div>':'')}
 $('tramos').onclick=e=>{const b=e.target.closest('[data-k]');if(b)openTramo(+b.dataset.k)};
 function rutaOrigen(){const q=agRead();return q||(part?{lat:part.lat,lon:part.lon}:null)}
 let autoSig='';
@@ -266,6 +266,11 @@ function autoRuta(){let s=null;try{s=JSON.parse(localStorage.getItem('lum_ruta')
  const pr=planRows();if(!pr.length){if(route.length){route=[];drawMap()}autoSig='';return}
  const p=rutaOrigen();if(!p)return;const sig=pr.map(r=>r.id).sort().join(',')+'|'+G+'|'+p.lat.toFixed(5)+','+p.lon.toFixed(5);if(sig===autoSig)return;autoSig=sig;calc({lat:p.lat,lon:p.lon});tramos()}
 $('srv').oninput=()=>{if(route.length&&lastTr!==null)$('kc').textContent=fmt(lastTr+(num($('srv').value)||0)*route.length)};
+function nuevaRuta(){route=[];start=null;autoSig='';lastTr=null;try{localStorage.removeItem('lum_ruta')}catch(e){}
+ $('orden').innerHTML='';$('tramos').innerHTML='';['kd','kt','kc'].forEach(i=>$(i).textContent='—');$('rnew').style.display='none';
+ $('m2').textContent='Ruta limpiada. Ingrese o elija otro grupo operativo y pulse «Calcular ruta». Las actividades marcadas para hoy se conservan.';
+ $('rg').value='';$('rg').dispatchEvent(new Event('input'));drawMap();$('rg').scrollIntoView({block:'center',behavior:'smooth'});$('rg').focus()}
+$('rnew').onclick=nuevaRuta;
 $('ruta').onclick=()=>{const G=$('rg').value.trim();if(!planRows().length){route=[];drawMap();return $('m2').textContent=G?'No hay actividades marcadas para hoy del grupo '+G+'. Marque ☑ junto a «Mant.» en la hoja de registros (sección 3) o use «Marcar las pendientes del grupo».':'Ingrese el grupo operativo y marque las actividades de la jornada.'}const p=rutaOrigen();if(!p)return $('m2').textContent='Seleccione la agencia de partida o cargue su ubicación actual (toque Este o Norte) antes de calcular la ruta.';try{localStorage.setItem('lum_ruta',JSON.stringify({d:hoy(),g:G}))}catch(e){}autoSig=planRows().map(r=>r.id).sort().join(',')+'|'+G+'|'+p.lat.toFixed(5)+','+p.lon.toFixed(5);calc({lat:p.lat,lon:p.lon});tramos();if(route.length)openTramo(0)};
 agOpciones();fillPart();permCheck();setupOut();
 // ---------- Mapa esquemático ----------
