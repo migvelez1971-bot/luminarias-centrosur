@@ -248,7 +248,10 @@ const o={lat:origin.lat,lon:origin.lon,o:1},p=optimize(o,pend);route=p.slice(1);
 const fv=1.3,v=30,sv=num($('srv').value)||0,km=plen(p.concat([o]))*fv,tr=km/v*60;lastTr=tr;
 $('kd').textContent=km.toFixed(1)+' km';$('kt').textContent=fmt(tr);$('kc').textContent=fmt(tr+sv*route.length);
 const fe=p=>{const u=utm(p.lat,p.lon);return 'Este '+u.e.toFixed(1)+' · Norte '+u.n.toFixed(1)};
-$('orden').innerHTML='<li><b>Salida: '+esc(partNombre())+'</b><br><span class="utm">'+fe(o)+'</span></li>'+route.map(r=>`<li>${esc(r.poste)} — ${esc(r.falla)} ${r.tipo&&r.tipo!=='—'?'<span class="sub">('+esc(r.tipo)+')</span>':''}${r.grupo?' · <b>'+esc(r.grupo)+'</b>':''}${r.obs?'<br><span class="sub">'+esc(r.obs)+'</span>':''}<br><span class="utm">${fe(r)}</span>${(r.fotoid?' '+fotoLinks(r):'')}</li>`).join('')+'<li><b>Regreso: '+esc(partNombre())+'</b><br><span class="utm">'+fe(o)+'</span></li>';
+const nb=(n,l,id)=>'<div style="min-width:84px"><label style="display:flex;align-items:center;gap:6px;margin:0">'+(id?'<input type="checkbox" data-ej="'+esc(id)+'" title="Marcar como ejecutada" style="width:22px;height:22px;margin:0;padding:0">':'<span style="display:inline-block;width:22px"></span>')+'<b style="font-size:17px">'+n+'</b></label><div class="sub" style="font-size:11px;margin-left:28px">Maps: '+l+'</div></div>',
+ li=(c,h)=>'<li style="list-style:none;display:flex;gap:6px;align-items:flex-start;margin:0 0 10px">'+c+'<div style="flex:1;min-width:0">'+h+'</div></li>',N=route.length,TC=23;
+$('orden').style.paddingLeft='0';
+$('orden').innerHTML=li(nb(1,'A',''),'<b>Salida: '+esc(partNombre())+'</b><br><span class="utm">'+fe(o)+'</span>')+route.map((r,j)=>li(nb(j+2,(N>TC?'T'+(Math.floor(j/TC)+1)+' · ':'')+String.fromCharCode(66+(j%TC)),r.id),`${esc(r.poste)} — ${esc(r.falla)} ${r.tipo&&r.tipo!=='—'?'<span class="sub">('+esc(r.tipo)+')</span>':''}${r.grupo?' · <b>'+esc(r.grupo)+'</b>':''}${r.obs?'<br><span class="sub">'+esc(r.obs)+'</span>':''}<br><span class="utm">${fe(r)}</span>${(r.fotoid?' '+fotoLinks(r):'')}`)).join('')+li(nb(N+2,(N>TC?'T'+(Math.floor((N-1)/TC)+1)+' · ':'')+String.fromCharCode(67+((N-1)%TC)),''),'<b>Regreso: '+esc(partNombre())+'</b><br><span class="utm">'+fe(o)+'</span>');
 $('m2').textContent='Ruta del grupo '+G+': '+pend.length+' actividad(es) marcada(s) para hoy. Ruta cerrada: sale y regresa a «'+partNombre()+'». Distancia, Traslado y Total con trabajo son estimaciones; Google Maps muestra la distancia y el tiempo reales (y los puntos en latitud/longitud; el listado de arriba los da en UTM).';drawMap()}
 let part=null;try{part=JSON.parse(localStorage.getItem('lum_partida')||'null')}catch(e){}
 function partSave(){try{localStorage.setItem('lum_partida',JSON.stringify(part))}catch(e){}}
@@ -308,13 +311,13 @@ function initLM(){const el=$('lmap');el.style.display='block';$('map').style.dis
  LA=L.layerGroup().addTo(LM);LG=L.layerGroup().addTo(LM);LP=L.layerGroup().addTo(LM);LM.on('click',e=>{if(polyOn)polyAdd(e.latlng)});
  LM.scrollWheelZoom.disable();LM.on('click',()=>LM.scrollWheelZoom.enable());el.addEventListener('mouseleave',()=>LM.scrollWheelZoom.disable());
  setTimeout(()=>{if(LM)LM.invalidateSize()},60)}
-function drawLM(){try{drawAreas()}catch(e){}LG.clearLayers();const b=[],ok=r=>isFinite(r.lat)&&isFinite(r.lon),tiene=route.length>0,gris=$('mshow')?$('mshow').checked:true,popup=(r,i)=>'<b>'+esc(r.poste)+'</b><br>'+esc(r.falla)+'<br>'+esc(r.mant)+' · '+(r.grupo?'Grupo '+esc(r.grupo):'Sin grupo asignado')+(i>=0?'<br>Orden de visita: '+(i+1):'')+'<br><a href="https://www.google.com/maps/search/?api=1&query='+r.lat+','+r.lon+'" target="_blank" rel="noopener">Abrir en Google Maps</a>';
+function drawLM(){try{drawAreas()}catch(e){}LG.clearLayers();const b=[],ok=r=>isFinite(r.lat)&&isFinite(r.lon),tiene=route.length>0,gris=$('mshow')?$('mshow').checked:true,popup=(r,i)=>'<b>'+esc(r.poste)+'</b><br>'+esc(r.falla)+'<br>'+esc(r.mant)+' · '+(r.grupo?'Grupo '+esc(r.grupo):'Sin grupo asignado')+(i>=0?'<br>Orden de visita: '+(i+2):'')+'<br><a href="https://www.google.com/maps/search/?api=1&query='+r.lat+','+r.lon+'" target="_blank" rel="noopener">Abrir en Google Maps</a>';
  const path=start&&tiene?[start].concat(route,[start]).filter(ok):[];
  if(path.length>1)L.polyline(path.map(p=>[p.lat,p.lon]),{color:'#1d6fd8',weight:4,dashArray:'7 7',opacity:.95}).addTo(LG);
  rows.filter(ok).forEach(r=>{const i=route.findIndex(x=>x.id===r.id);
   if(tiene&&i<0){if(!gris)return;L.circleMarker([r.lat,r.lon],{radius:5,color:'#ffffff',weight:1,fillColor:'#9aa5b1',fillOpacity:.65}).bindPopup(popup(r,-1)).addTo(LG);return}
   const m=L.circleMarker([r.lat,r.lon],{radius:7,color:'#ffffff',weight:2,fillColor:r.mant==='Ejecutado'?'#1f9d55':'#d93a3a',fillOpacity:1}).addTo(LG);
-  m.bindPopup(popup(r,i));if(i>=0)m.bindTooltip(String(i+1),{permanent:true,direction:'right',offset:[6,0],className:'lnum'});b.push([r.lat,r.lon])});
+  m.bindPopup(popup(r,i));if(i>=0)m.bindTooltip(String(i+2),{permanent:true,direction:'right',offset:[6,0],className:'lnum'});b.push([r.lat,r.lon])});
  if(start&&ok(start)){L.circleMarker([start.lat,start.lon],{radius:9,color:'#ffffff',weight:2,fillColor:'#1d6fd8',fillOpacity:1}).bindTooltip(partNombre()).addTo(LG);b.push([start.lat,start.lon])}
  const sig=(tiene?route.map(r=>r.id).join(','):rows.map(r=>r.id).join(','))+'|'+(start?start.lat+','+start.lon:'')+'|'+route.length;
  if(b.length&&sig!==lmSig){lmSig=sig;LM.invalidateSize();LM.fitBounds(b,{padding:[28,28],maxZoom:17})}}
@@ -399,6 +402,14 @@ $('arRefresh').onclick=()=>{areasDay();const gs=new Set(Object.keys(AREAS.g));ro
  gs.forEach(G=>arRebuild(G));areasSave();drawAreas();const n=Object.keys(AREAS.g).length;
  $('arMsg').style.color='var(--ok)';$('arMsg').textContent='✔ Áreas actualizadas con las actividades marcadas hoy ('+n+' grupo'+(n===1?'':'s')+').';setTimeout(()=>{$('arMsg').textContent=''},6000)};
 setInterval(()=>{if(areasDay())drawAreas()},30000);
+// ---------- Marcar actividad ejecutada desde la lista de la ruta ----------
+function reRuta(){if(!planRows().length){route=[];$('orden').innerHTML='';$('tramos').innerHTML='';['kd','kt','kc'].forEach(i=>$(i).textContent='—');drawMap();return}
+ const p=rutaOrigen();if(!p)return;autoSig='';calc({lat:p.lat,lon:p.lon});tramos()}
+$('orden').addEventListener('change',e=>{const c=e.target.closest('[data-ej]');if(!c||!c.checked)return;
+ const r=rows.find(x=>x.id===c.dataset.ej);if(!r)return;const prev=Object.assign({},r),G=canonG($('rg').value);
+ saveMany([Object.assign({},r,{mant:'Ejecutado',grupo:r.grupo||G})]);reRuta();
+ const m=$('m2');m.style.color='var(--ok)';m.innerHTML='✔ <b>'+esc(r.poste)+'</b> marcada como ejecutada y retirada de la lista. Queda en la tabla (en verde) para su revisión y borrado. <button type="button" class="s sm" id="undoEj">↩ Deshacer</button>';
+ $('undoEj').onclick=()=>{saveMany([prev]);reRuta();m.style.color='';m.textContent='Se deshizo: '+prev.poste+' vuelve a la lista de la ruta.'}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&areasDay())drawAreas()});
 drawAreas();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(typeof LM!=='undefined'&&LM)LM.invalidateSize();autoRuta();drawMap()}});
@@ -412,7 +423,7 @@ const E=pts.map(p=>p.u.e),N=pts.map(p=>p.u.n),x0=Math.min(...E),x1=Math.max(...E
 const X=p=>200+(p.u.e-(x0+x1)/2)*sc,Y=p=>150-(p.u.n-(y0+y1)/2)*sc;let h='';
 const path=start&&route.length?[start].concat(route,[start]):[];if(path.length>1){const q=path.map(p=>({u:utm(p.lat,p.lon)}));h+=`<polyline fill="none" stroke="var(--pr)" stroke-width="2" stroke-dasharray="5 3" points="${q.map(p=>X(p)+','+Y(p)).join(' ')}"/>`}
 const gris=$('mshow')?$('mshow').checked:true;pts.forEach(p=>{const i=route.findIndex(r=>r.id===p.id),otro=route.length&&!p.o&&i<0;if(otro&&!gris)return;const c=p.o?'var(--pr)':otro?'#9aa5b1':p.mant==='Ejecutado'?'var(--ok)':'var(--er)';
-h+=`<circle cx="${X(p)}" cy="${Y(p)}" r="${p.o?7:otro?3.5:5}" fill="${c}" ${otro?'opacity=".65" ':''}stroke="#fff" stroke-width="1.5"/>`;if(i>=0)h+=`<text x="${X(p)+7}" y="${Y(p)-6}" font-size="10" fill="currentColor">${i+1}</text>`});
+h+=`<circle cx="${X(p)}" cy="${Y(p)}" r="${p.o?7:otro?3.5:5}" fill="${c}" ${otro?'opacity=".65" ':''}stroke="#fff" stroke-width="1.5"/>`;if(i>=0)h+=`<text x="${X(p)+7}" y="${Y(p)-6}" font-size="10" fill="currentColor">${i+2}</text>`});
 h+=`<text x="8" y="292" font-size="9" fill="currentColor" opacity=".6">Escala ≈ ${Math.round(sp)} m por lado</text>`;s.innerHTML=h}
 // ---------- Exportar ----------
 function table(sep){const H=['N','Número de poste','Latitud','Longitud','UTM Este','UTM Norte','Zona UTM','Tipo de falla / actividad','Mantenimiento ejecutado','Tipo de luminaria','Grupo operativo','Observación','Fecha'];
