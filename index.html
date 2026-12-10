@@ -70,6 +70,8 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <div class="msg" id="pcount"></div>
 <datalist id="dg"></datalist>
 <div class="kpi"><div><b id="kd">—</b><span>Distancia</span></div><div><b id="kt">—</b><span>Traslado</span></div><div><b id="kc">—</b><span>Total con trabajo</span></div></div>
+<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600;font-size:14px"><input type="checkbox" id="polyChk" style="width:auto;margin:0"> ✏️ Asignar por polígono (dibujar un área en el mapa)</label>
+<div id="polyBar" style="display:none;margin:6px 0"><div class="msg" id="pmsg"></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px"><button type="button" class="s" id="polyUndo" style="font-size:13px;padding:9px 4px">↩ Deshacer</button><button type="button" id="polyOk" style="font-size:13px;padding:9px 4px">✔ Cerrar y asignar</button><button type="button" class="s" id="polyCancel" style="font-size:13px;padding:9px 4px">✖ Cancelar</button></div></div>
 <div id="lmap" style="display:none;height:340px;border:1px solid var(--bd);border-radius:12px;overflow:hidden;position:relative;z-index:0"></div>
 <svg class="map" id="map" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"></svg>
 <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:400;font-size:13px"><input type="checkbox" id="mshow" checked style="width:auto;margin:0"> Mostrar en gris las demás actividades (no incluidas en la ruta)</label>
@@ -287,7 +289,7 @@ $('ruta').onclick=()=>{const G=$('rg').value.trim();if(!planRows().length){route
 agOpciones();fillPart();permCheck();setupOut();
 // ---------- Mapa esquemático ----------
 // ---------- Mapa con fondo (Leaflet + OpenStreetMap / satélite) ----------
-let LM=null,LG=null,lmState='idle',lmSig=null;
+let LM=null,LG=null,lmState='idle',lmSig=null,LP=null,polyOn=false,polyPts=[];
 const LCDN=['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/','https://unpkg.com/leaflet@1.9.4/dist/'];
 function loadLeaflet(i){i=i||0;if(i===0){if(lmState!=='idle')return;lmState='loading'}
  if(i>=LCDN.length){lmState='fail';return}
@@ -301,7 +303,7 @@ function initLM(){const el=$('lmap');el.style.display='block';$('map').style.dis
   osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
  LM=L.map(el,{layers:[calles]}).setView([-2.7167,-78.8833],13);
  L.control.layers({'Calles':calles,'Satélite':sat,'OpenStreetMap':osm},null,{position:'topright',collapsed:true}).addTo(LM);
- LG=L.layerGroup().addTo(LM);
+ LG=L.layerGroup().addTo(LM);LP=L.layerGroup().addTo(LM);LM.on('click',e=>{if(polyOn)polyAdd(e.latlng)});
  LM.scrollWheelZoom.disable();LM.on('click',()=>LM.scrollWheelZoom.enable());el.addEventListener('mouseleave',()=>LM.scrollWheelZoom.disable());
  setTimeout(()=>{if(LM)LM.invalidateSize()},60)}
 function drawLM(){LG.clearLayers();const b=[],ok=r=>isFinite(r.lat)&&isFinite(r.lon),tiene=route.length>0,gris=$('mshow')?$('mshow').checked:true,popup=(r,i)=>'<b>'+esc(r.poste)+'</b><br>'+esc(r.falla)+'<br>'+esc(r.mant)+' · '+(r.grupo?'Grupo '+esc(r.grupo):'Sin grupo asignado')+(i>=0?'<br>Orden de visita: '+(i+1):'')+'<br><a href="https://www.google.com/maps/search/?api=1&query='+r.lat+','+r.lon+'" target="_blank" rel="noopener">Abrir en Google Maps</a>';
@@ -314,6 +316,37 @@ function drawLM(){LG.clearLayers();const b=[],ok=r=>isFinite(r.lat)&&isFinite(r.
  if(start&&ok(start)){L.circleMarker([start.lat,start.lon],{radius:9,color:'#ffffff',weight:2,fillColor:'#1d6fd8',fillOpacity:1}).bindTooltip(partNombre()).addTo(LG);b.push([start.lat,start.lon])}
  const sig=(tiene?route.map(r=>r.id).join(','):rows.map(r=>r.id).join(','))+'|'+(start?start.lat+','+start.lon:'')+'|'+route.length;
  if(b.length&&sig!==lmSig){lmSig=sig;LM.invalidateSize();LM.fitBounds(b,{padding:[28,28],maxZoom:17})}}
+// ---------- Asignar por polígono ----------
+function polyDraw(){if(!LP)return;LP.clearLayers();
+ if(polyPts.length>=2)L.polygon(polyPts,{color:'#f59e0b',weight:2,fillColor:'#f59e0b',fillOpacity:.15,interactive:false}).addTo(LP);
+ polyPts.forEach((q,i)=>L.circleMarker(q,{radius:i===0?7:5,color:'#ffffff',weight:2,fillColor:'#f59e0b',fillOpacity:1,interactive:false}).addTo(LP));
+ $('pmsg').style.color='';$('pmsg').textContent=polyPts.length?('Puntos marcados: '+polyPts.length+(polyPts.length<3?' · marque al menos 3 vértices.':' · toque «Cerrar y asignar» cuando termine el área.')):'Toque el mapa para marcar los vértices del área. Las actividades pendientes dentro se asignarán al grupo indicado en «Ingrese grupo operativo».'}
+function polyAdd(ll){if(!polyOn)return;polyPts.push([ll.lat,ll.lng]);LM.closePopup();polyDraw()}
+function polyIn(lat,lon){let ins=false;for(let i=0,j=polyPts.length-1;i<polyPts.length;j=i++){const yi=polyPts[i][0],xi=polyPts[i][1],yj=polyPts[j][0],xj=polyPts[j][1];if(((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/(yj-yi)+xi))ins=!ins}return ins}
+function polySet(on){
+ if(on&&(lmState!=='ready'||!LM)){$('polyChk').checked=false;alert('El mapa con fondo aún no está disponible (requiere conexión a internet). Espere a que cargue el mapa e intente de nuevo.');return}
+ polyOn=on;$('polyBar').style.display=on?'block':'none';
+ if(LM)LM.getContainer().style.cursor=on?'crosshair':'';
+ polyPts=[];if(on){polyDraw();$('polyBar').scrollIntoView({block:'center',behavior:'smooth'})}else if(LP)LP.clearLayers()}
+function dlgPoly(G,L,sin,mis,otr){closeEd();const d=document.createElement('div');d.id='ed';d.className='ed';
+ const lb='display:flex;align-items:center;gap:8px;font-weight:400;margin:6px 0';
+ if(!L.length){d.innerHTML='<div class="card"><h2>Asignar por polígono</h2><div style="font-size:15px;margin:0 0 14px">No hay actividades pendientes dentro del área dibujada.</div><button type="button" id="pg2">Cerrar</button></div>';document.body.appendChild(d);$('pg2').onclick=closeEd;return}
+ d.innerHTML='<div class="card"><h2>Asignar por polígono</h2><div style="font-size:15px;margin:0 0 10px"><b>'+L.length+'</b> actividad(es) pendiente(s) dentro del área:<br>• '+sin.length+' sin grupo<br>• '+mis.length+' ya del grupo <b>'+esc(G)+'</b><br>• '+otr.length+' de otros grupos</div>'
+  +(otr.length?'<label style="'+lb+'"><input type="checkbox" id="pgo" checked style="width:auto;margin:0"> Reasignar también las '+otr.length+' de otros grupos</label>':'')
+  +'<label style="'+lb+'"><input type="checkbox" id="pgh" checked style="width:auto;margin:0"> Marcarlas para hoy</label>'
+  +'<div class="g2" style="margin-top:12px"><button type="button" id="pg1">Asignar al grupo '+esc(G)+'</button><button type="button" class="s" id="pg2">Cancelar</button></div></div>';
+ document.body.appendChild(d);$('pg2').onclick=closeEd;
+ $('pg1').onclick=()=>{const incl=!otr.length||$('pgo').checked,hm=$('pgh').checked,S=L.filter(r=>incl||!ng(r.grupo)||ng(r.grupo)===ng(G));closeEd();
+  saveMany(S.map(r=>Object.assign({},r,{grupo:G,plan:hm?hoy():r.plan})));
+  polyPts=[];polyDraw();$('pmsg').style.color='var(--ok)';$('pmsg').textContent='✔ '+S.length+' actividad(es) asignada(s) al grupo '+G+(hm?' y marcada(s) para hoy':'')+'. Dibuje otra área o desmarque la casilla.'}}
+$('polyChk').onchange=e=>polySet(e.target.checked);
+$('polyUndo').onclick=()=>{polyPts.pop();polyDraw()};
+$('polyCancel').onclick=()=>{$('polyChk').checked=false;polySet(false)};
+$('polyOk').onclick=()=>{const G=canonG($('rg').value);
+ if(!G){$('pmsg').style.color='var(--er)';$('pmsg').textContent='Ingrese primero el grupo operativo en el cuadro «Ingrese grupo operativo».';$('rg').focus();return}
+ if(polyPts.length<3){$('pmsg').style.color='var(--er)';$('pmsg').textContent='Marque al menos 3 vértices para cerrar el área.';return}
+ const K=ng(G),L=rows.filter(r=>r.mant!=='Ejecutado'&&isFinite(r.lat)&&isFinite(r.lon)&&polyIn(+r.lat,+r.lon));
+ dlgPoly(G,L,L.filter(r=>!ng(r.grupo)),L.filter(r=>ng(r.grupo)===K),L.filter(r=>ng(r.grupo)&&ng(r.grupo)!==K))};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(typeof LM!=='undefined'&&LM)LM.invalidateSize();autoRuta();drawMap()}});
 addEventListener('pageshow',()=>{if(typeof LM!=='undefined'&&LM)LM.invalidateSize();autoRuta();drawMap()});
 function drawMap(){if(lmState==='ready'&&LM){try{drawLM();return}catch(e){lmState='fail';$('lmap').style.display='none';$('map').style.display=''}}
