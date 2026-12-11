@@ -170,7 +170,7 @@ if(bad){const miss=!$('ue').value.trim()&&!$('un').value.trim();$('man').open=tr
 const p=fromUTM(E,Nn,z,$('uh').value==='S'),la=p.lat,lo=p.lon;
 if(!$('poste').value.trim())return warn('⚠ Ingrese el número de poste.');
 
-const u=utm(la,lo),r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:Date.now(),poste:$('poste').value.trim(),lat:la,lon:lo,utm:fu(u),cat:cat,falla:cat==='redes'?$('redes').value:cat==='comercial'?$('com').value:cat==='incidente'?$('inc').value:$('falla').value,mant:$('mant').value,tipo:cat==='luminaria'?$('tipo').value:'—',grupo:$('grupo').value.trim(),obs:$('obs').value.trim()};
+const u=utm(la,lo),r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:Date.now(),poste:$('poste').value.trim(),lat:la,lon:lo,utm:fu(u),cat:cat,falla:cat==='redes'?$('redes').value:cat==='comercial'?$('com').value:cat==='incidente'?$('inc').value:$('falla').value,mant:$('mant').value,tipo:cat==='luminaria'?$('tipo').value:'—',grupo:$('grupo').value.trim(),obs:fraseObs($('obs').value)};
 save(r);let fm='';if(fotosData.length){if(sync.on){queueFoto(r.id,fotosData[0],1);if(fotosData[1]){if(sync.fotos2===true)queueFoto(r.id,fotosData[1],2);else fm=' ⚠ Solo se envió la 1.ª foto: falta publicar la versión 7 del script de Google para guardar 2.'}if(sync.fotos===false)fm=' ⚠ La foto queda en este teléfono: falta desplegar la versión nueva del script de Google.'}else{fm=' ⚠ La foto NO se guardó: conecte la app a la hoja primero.'}setFoto(null)}$('m1').style.cssText='color:var(--ok);font-weight:600';$('m1').textContent='Registro guardado ✔ — toque el GPS para la siguiente luminaria.'+fm;['ue','un','poste','obs'].forEach(i=>$(i).value='');updUTM();$('gpsinfo').textContent='Toque «Este» o «Norte» para cargar su ubicación actual.'};
 // ---------- Tabla ----------
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -191,7 +191,7 @@ if(!$('e_p').value.trim())return er.textContent='Falta el número de poste.';
 if(!(isFinite(E)&&E>1e5&&E<9e5&&isFinite(Nn)&&Nn>1e3&&Nn<1e7&&z>=1&&z<=60))return er.textContent='Georreferencia inválida: revise Este, Norte y zona UTM.';
 if($('e_m').value==='Ejecutado'&&!$('e_g').value.trim())return er.textContent='Indique el grupo que ejecutó el trabajo.';
 const p=fromUTM(E,Nn,z,$('e_h').value==='S');
-save({...r,poste:$('e_p').value.trim(),lat:p.lat,lon:p.lon,utm:fu(utm(p.lat,p.lon)),falla:$('e_f').value,mant:$('e_m').value,tipo:(r.cat&&r.cat!=='luminaria')?r.tipo:$('e_t').value,grupo:$('e_g').value.trim(),obs:$('e_o').value.trim()});closeEd()}}
+save({...r,poste:$('e_p').value.trim(),lat:p.lat,lon:p.lon,utm:fu(utm(p.lat,p.lon)),falla:$('e_f').value,mant:$('e_m').value,tipo:(r.cat&&r.cat!=='luminaria')?r.tipo:$('e_t').value,grupo:$('e_g').value.trim(),obs:fraseObs($('e_o').value)});closeEd()}}
 // ---------- Ruta ----------
 const ng=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,'');
 function hoy(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -199,6 +199,11 @@ function canonG(g){g=String(g||'').trim();const k=ng(g),f=rows.find(r=>r.grupo&&
 function planRows(){const g=ng($('rg').value);return g?rows.filter(r=>r.mant!=='Ejecutado'&&r.plan===hoy()&&ng(r.grupo)===g):[]}
 function pcountUpd(){const el=$('pcount');if(!el)return;const G=$('rg').value.trim();if(!G){el.textContent='Ingrese el grupo operativo para marcar actividades y calcular la ruta.';return}
  el.textContent='Actividades marcadas hoy para el grupo '+G+': '+planRows().length+(sync.on&&sync.plan===false?' · ⚠ Actualice el script de Google para que las marcas se compartan entre equipos.':'')}
+// ---------- Observación: oración con inicial mayúscula y el resto en minúsculas ----------
+function fraseObs(t){t=String(t||'').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').trim();if(!t)return t;
+ const mixto=/[a-záéíóúñü]/.test(t);
+ let o=t.replace(/\S+/g,w=>(mixto&&(/^[(¿¡"“]*[A-ZÁÉÍÓÚÑÜ]{2,4}[.,;:!?)"”]*$/.test(w)||(/\d/.test(w)&&/[A-ZÁÉÍÓÚÑÜ]/.test(w))))?w:w.toLowerCase());
+ return o.replace(/(^|[.!?]\s+|\n)([¿¡("“]*)([a-záéíóúñü])/g,(m,a,b,c)=>a+b+c.toUpperCase())}
 function saveMany(rs){rs.forEach(r=>{rows=rows.filter(x=>x.id!==r.id);rows.push(r);if(sync.on){outbox=outbox.filter(o=>!(o.op==='set'&&o.row.id===r.id));outbox.push({op:'set',row:r,q:qid()})}});persist();render();flush()}
 function togglePlan(id,chk){const r=rows.find(x=>x.id===id);if(!r)return;const G=canonG($('rg').value);
  if(!chk){saveMany([Object.assign({},r,{plan:''})]);return}
@@ -290,6 +295,7 @@ function nuevaRuta(){route=[];start=null;autoSig='';lastTr=null;try{localStorage
  $('orden').innerHTML='';$('tramos').innerHTML='';['kd','kt','kc'].forEach(i=>$(i).textContent='—'); $('m2').textContent='Ruta limpiada. Ingrese o elija otro grupo operativo y pulse «Calcular ruta». Las actividades marcadas para hoy se conservan.';
  $('rg').value='';$('rg').dispatchEvent(new Event('input'));drawMap();$('rg').scrollIntoView({block:'center',behavior:'smooth'});$('rg').focus()}
 $('rnew').onclick=nuevaRuta;
+$('obs').addEventListener('blur',()=>{$('obs').value=fraseObs($('obs').value)});
 $('ruta').onclick=()=>{const G=$('rg').value.trim();if(!planRows().length){route=[];drawMap();return $('m2').textContent=G?'No hay actividades marcadas para hoy del grupo '+G+'. Marque ☑ junto a «Mant.» en la hoja de registros (sección 3) o use «Marcar las pendientes del grupo».':'Ingrese el grupo operativo y marque las actividades de la jornada.'}const p=rutaOrigen();if(!p)return $('m2').textContent='Seleccione la agencia de partida o cargue su ubicación actual (toque Este o Norte) antes de calcular la ruta.';try{localStorage.setItem('lum_ruta',JSON.stringify({d:hoy(),g:G}))}catch(e){}autoSig=planRows().map(r=>r.id).sort().join(',')+'|'+G+'|'+p.lat.toFixed(5)+','+p.lon.toFixed(5);calc({lat:p.lat,lon:p.lon});tramos();if(route.length)openTramo(0)};
 agOpciones();fillPart();permCheck();setupOut();
 // ---------- Mapa esquemático ----------
@@ -357,15 +363,19 @@ $('polyOk').onclick=()=>{const G=canonG($('rg').value);
 function dlgResumen(){closeEd();const g=ng($('rg').value),G=canonG($('rg').value);
  const S=rows.filter(r=>r.mant!=='Ejecutado'&&r.plan===hoy()&&(!g||ng(r.grupo)===g));
  const CN={luminaria:'Luminaria',redes:'Mtto. de redes',comercial:'Act. comercial',incidente:'Incidentes'},CO=['luminaria','redes','comercial','incidente'];
- const M={};S.forEach(r=>{const c=CO.includes(r.cat)?r.cat:'luminaria',f=String(r.falla||'').trim()||'(sin especificar)',k=c+'|'+f;(M[k]=M[k]||{c:c,f:f,n:0}).n++});
- const L=Object.values(M).sort((a,b)=>CO.indexOf(a.c)-CO.indexOf(b.c)||b.n-a.n||a.f.localeCompare(b.f));
- const th='text-align:left;padding:6px 8px;border-bottom:2px solid var(--bd,#d0d7de);font-size:13px',td='padding:6px 8px;border-bottom:1px solid var(--bd,#e5e7eb);font-size:14px;vertical-align:top';
+ const nf=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f\u200b-\u200d\ufeff]/g,'').toLowerCase().replace(/[\s.,;:]+/g,' ').trim(),
+  vis=t=>String(t||'').normalize('NFC').replace(/[\u200b-\u200d\ufeff]/g,'').replace(/\s+/g,' ').trim()||'(sin especificar)',
+  CM={};rows.forEach(r=>{if(CO.includes(r.cat)){const k=nf(r.falla),a=CM[k]=CM[k]||{};a[r.cat]=(a[r.cat]||0)+1}});
+ const catDe=r=>{if(CO.includes(r.cat))return r.cat;const a=CM[nf(r.falla)];if(a){const k=Object.keys(a).sort((x,y)=>a[y]-a[x])[0];if(k&&k!=='luminaria')return k}return 'luminaria'};
+ const M={};S.forEach(r=>{const c=catDe(r),f=vis(r.falla),k=nf(r.falla)||'-',a=M[c]=M[c]||{},e=a[k]=a[k]||{f:f,n:0,v:{}};e.n++;e.v[f]=(e.v[f]||0)+1;e.f=Object.keys(e.v).sort((x,y)=>e.v[y]-e.v[x])[0]});
+ const th='text-align:left;padding:6px 6px;border-bottom:2px solid var(--bd,#d0d7de);font-size:13px',td='padding:6px 6px;border-bottom:1px solid var(--bd,#e5e7eb);font-size:14px;vertical-align:top;white-space:normal;overflow-wrap:anywhere';
  const d=document.createElement('div');d.id='ed';d.className='ed';
  const tit='Resumen de actividades'+(g?' — grupo '+esc(G):' — todos los grupos');
- d.innerHTML='<div class="card"><h2>'+tit+'</h2>'+(L.length
-  ?'<div class="sub" style="margin-bottom:8px">Marcadas para hoy, pendientes de ejecutar.</div><div style="max-height:55vh;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="'+th+'">Tipo de actividad</th><th style="'+th+'">Tipo de falla</th><th style="'+th+';text-align:right">Cantidad</th></tr></thead><tbody>'
-   +L.map(x=>'<tr><td style="'+td+'">'+esc(CN[x.c])+'</td><td style="'+td+'">'+esc(x.f)+'</td><td style="'+td+';text-align:right;font-weight:700">'+x.n+'</td></tr>').join('')
-   +'<tr><td style="'+td+';font-weight:700" colspan="2">Total</td><td style="'+td+';text-align:right;font-weight:700">'+S.length+'</td></tr></tbody></table></div>'
+ const body=CO.filter(c=>M[c]).map(c=>{const L=Object.values(M[c]).sort((a,b)=>b.n-a.n||a.f.localeCompare(b.f));
+  return L.map((x,i)=>'<tr>'+(i?'':'<td rowspan="'+L.length+'" style="'+td+';font-weight:700;border-right:1px solid var(--bd,#e5e7eb)">'+esc(CN[c])+'</td>')+'<td style="'+td+'">'+esc(x.f)+'</td><td style="'+td+';text-align:right;font-weight:700">'+x.n+'</td></tr>').join('')}).join('');
+ d.innerHTML='<div class="card"><h2>'+tit+'</h2>'+(S.length
+  ?'<div class="sub" style="margin-bottom:8px">Marcadas para hoy, pendientes de ejecutar.</div><div style="max-height:55vh;overflow-y:auto;overflow-x:hidden"><table style="width:100%;table-layout:fixed;border-collapse:collapse"><colgroup><col style="width:30%"><col><col style="width:19%"></colgroup><thead><tr><th style="'+th+'">Tipo de actividad</th><th style="'+th+'">Tipo de falla</th><th style="'+th+';text-align:right">Cantidad</th></tr></thead><tbody>'
+   +body+'<tr><td style="'+td+';font-weight:700" colspan="2">Total</td><td style="'+td+';text-align:right;font-weight:700">'+S.length+'</td></tr></tbody></table></div>'
   :'<div style="font-size:15px;margin:0 0 12px">No hay actividades marcadas para hoy'+(g?' en el grupo '+esc(G):'')+'. Use «☑ Marcar las pendientes del grupo» o asigne un área por polígono.</div>')
   +'<button type="button" id="rs1" style="margin-top:12px">Cerrar</button></div>';
  document.body.appendChild(d);$('rs1').onclick=closeEd}
