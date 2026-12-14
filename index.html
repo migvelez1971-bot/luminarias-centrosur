@@ -104,6 +104,8 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <script>
 const $=id=>document.getElementById(id);
 let rows=[],start=null,route=[],db=null,shared=false,confDel=null,gpsBusy=false,autoTried=false;
+let MODO={m:'admin',g:'',h:''};try{const q=JSON.parse(localStorage.getItem('lum_modo')||'null');if(q&&q.m)MODO=Object.assign(MODO,q)}catch(e){}
+const vrows=()=>MODO.m==='grupo'?rows.filter(r=>ng(r.grupo)===ng(MODO.g)):rows;
 const LS='lum_v1';
 // ---------- Sincronización con Google Sheets (vía Apps Script) ----------
 const SYNC_URL_DEF='https://script.google.com/macros/s/AKfycbzecyu6PIvhivup88MsTtDYjIgTakX-JC7O5ZPVKUoUEIedRaYRqT0whdgiq-ovFrxr/exec';
@@ -194,7 +196,7 @@ let d=$('ed');if(!d){d=document.createElement('div');d.id='ed';d.className='ed';
 d.innerHTML=`<div class="card"><h2>Editar registro</h2><div style="display:grid;grid-template-columns:.85fr 1fr 1.1fr;gap:8px"><div><label>N.º de poste</label><input id="e_p" value="${esc(r.poste)}"></div><div><label>Este (m)</label><input id="e_e" inputmode="decimal" value="${u.e.toFixed(1)}"></div><div><label>Norte (m)</label><input id="e_n" inputmode="decimal" value="${u.n.toFixed(1)}"></div></div><div class="g2" style="display:none"><div><label>Zona UTM</label><input id="e_z" inputmode="numeric" value="${u.z}"></div><div><label>Hemisferio</label><select id="e_h"><option value="S"${r.lat<0?' selected':''}>Sur</option><option value="N"${r.lat<0?'':' selected'}>Norte</option></select></div></div><div style="display:grid;grid-template-columns:1.35fr 1fr .8fr;gap:8px"><div><label>${r.cat==='redes'?'Tipo de mtto. de redes':r.cat==='comercial'?'Tipo de act. comercial':r.cat==='incidente'?'Tipo de incidente':'Tipo de falla'}</label><select id="e_f">${opt(r.cat==='redes'?'redes':r.cat==='comercial'?'com':r.cat==='incidente'?'inc':'falla',r.falla)}</select></div><div><label>Mantenimiento</label><select id="e_m">${opt('mant',r.mant)}</select></div><div><label>Grupo operativo</label><input id="e_g" list="dg" autocomplete="off" value="${esc(r.grupo)}"></div></div>${(r.cat&&r.cat!=='luminaria')?'':`<label>Tipo de luminaria</label><select id="e_t">${opt('tipo',r.tipo)}</select>`}<label>Observación</label><textarea id="e_o" rows="3">${esc(r.obs)}</textarea>${fotoBlock(r)}<div class="row" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"><button type="button" id="e_s" style="padding:9px 4px">Guardar</button><button type="button" class="s" id="e_c" style="padding:9px 4px">Cancelar</button><button type="button" id="e_d" style="background:var(--er);padding:9px 4px">🗑 Eliminar</button></div><div class="msg" id="e_m2"></div></div>`;
 let eSlot=1;$('e_fb1').onclick=()=>{eSlot=1;$('e_ff').click()};if($('e_fb2'))$('e_fb2').onclick=()=>{eSlot=2;$('e_ff').click()};
 $('e_ff').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const m=$('e_fm');if(!sync.on){m.style.color='var(--er)';m.textContent='⚠ Conecte la app a la hoja para guardar fotos.';return}m.style.color='';m.textContent='Procesando foto…';shrink(f,b=>{if(!b){m.style.color='var(--er)';m.textContent='⚠ No se pudo leer la foto.';return}if(eSlot===2&&sync.fotos2!==true){m.style.color='var(--er)';m.textContent='⚠ Para guardar 2 fotos falta publicar la versión 7 del script de Google.';return}queueFoto(id,b,eSlot);if(sync.fotos===false){m.style.color='var(--er)';m.textContent='⚠ La foto queda en este teléfono: falta desplegar la versión nueva del script de Google.'}else{m.style.color='var(--ok)';m.textContent='Foto en cola ✔: se enviará en unos segundos.'}})};
-$('e_c').onclick=closeEd;$('e_d').onclick=()=>{closeEd();del(id)};
+if(MODO.m==='grupo'&&$('e_g'))$('e_g').readOnly=true;$('e_c').onclick=closeEd;$('e_d').onclick=()=>{closeEd();del(id)};
 $('e_s').onclick=()=>{const E=num($('e_e').value),Nn=num($('e_n').value),z=parseInt($('e_z').value,10),er=$('e_m2');er.style.color='var(--er)';
 if(!$('e_p').value.trim())return er.textContent='Falta el número de poste.';
 if(!(isFinite(E)&&E>1e5&&E<9e5&&isFinite(Nn)&&Nn>1e3&&Nn<1e7&&z>=1&&z<=60))return er.textContent='Georreferencia inválida: revise Este, Norte y zona UTM.';
@@ -261,7 +263,7 @@ try{AGS=JSON.parse(localStorage.getItem('lum_agencias')||'[]');GRS=JSON.parse(lo
 function gruposLista(){const ag=(part&&part.modo==='agencia')?part.nombre:'',seen=new Map();
  GRS.filter(g=>!ag||!g.agencia||ng(g.agencia)===ng(ag)).map(g=>g.grupo).concat(rows.map(r=>r.grupo)).forEach(g=>{g=String(g||'').trim();if(g&&!seen.has(ng(g)))seen.set(ng(g),g)});
  return[...seen.entries()].map(([k,l])=>({id:k,label:l}))}
-function filaVisible(r){return gfil==='all'||(gfil==='__sin'?!ng(r.grupo):ng(r.grupo)===gfil)}
+function filaVisible(r){if(MODO.m==='grupo'&&ng(r.grupo)!==ng(MODO.g))return false;return gfil==='all'||(gfil==='__sin'?!ng(r.grupo):ng(r.grupo)===gfil)}
 function gchips(){const L=gruposLista(),cnt=k=>rows.filter(r=>k==='all'||(k==='__sin'?!ng(r.grupo):ng(r.grupo)===k)).length,sin=rows.some(r=>!ng(r.grupo));
  if(gfil!=='all'&&gfil!=='__sin'&&!L.some(x=>x.id===gfil))gfil='all';if(gfil==='__sin'&&!sin)gfil='all';
  $('gch').innerHTML=[{id:'all',label:'Todos'}].concat(L,sin?[{id:'__sin',label:'Sin grupo'}]:[]).map(x=>'<button type="button" data-gf="'+esc(x.id)+'" class="'+(gfil===x.id?'on':'')+'">'+(x.id==='all'||x.id==='__sin'?'':'👷 ')+esc(x.label)+' ('+cnt(x.id)+')</button>').join('')}
@@ -349,12 +351,12 @@ function drawLM(){try{drawAreas()}catch(e){}LG.clearLayers();const b=[],ok=r=>is
  const path=start&&tiene?[start].concat(route,[start]).filter(ok):[];
  if(ROAD&&ROAD.sig===roadSig()&&ROAD.pts.length>1)L.polyline(ROAD.pts,{color:'#1d6fd8',weight:5,opacity:.9}).addTo(LG);
  else if(path.length>1)L.polyline(path.map(p=>[p.lat,p.lon]),{color:'#1d6fd8',weight:4,dashArray:'7 7',opacity:.95}).addTo(LG);
- rows.filter(ok).forEach(r=>{const i=route.findIndex(x=>x.id===r.id);
+ vrows().filter(ok).forEach(r=>{const i=route.findIndex(x=>x.id===r.id);
   if(tiene&&i<0){if(!gris)return;L.circleMarker([r.lat,r.lon],{radius:5,color:'#ffffff',weight:1,fillColor:'#9aa5b1',fillOpacity:.65}).bindPopup(popup(r,-1)).addTo(LG);return}
   const m=L.circleMarker([r.lat,r.lon],{radius:7,color:'#ffffff',weight:2,fillColor:r.mant==='Ejecutado'?'#1f9d55':'#d93a3a',fillOpacity:1}).addTo(LG);
   m.bindPopup(popup(r,i));if(i>=0)m.bindTooltip(String(i+2),{permanent:true,direction:'right',offset:[6,0],className:'lnum'});b.push([r.lat,r.lon])});
  if(start&&ok(start)){L.circleMarker([start.lat,start.lon],{radius:9,color:'#ffffff',weight:2,fillColor:'#1d6fd8',fillOpacity:1}).bindTooltip(partNombre()).addTo(LG);b.push([start.lat,start.lon])}
- const sig=(tiene?route.map(r=>r.id).join(','):rows.map(r=>r.id).join(','))+'|'+(start?start.lat+','+start.lon:'')+'|'+route.length;
+ const sig=(tiene?route.map(r=>r.id).join(','):vrows().map(r=>r.id).join(','))+'|'+(start?start.lat+','+start.lon:'')+'|'+route.length;
  if(b.length&&sig!==lmSig){lmSig=sig;LM.invalidateSize();LM.fitBounds(b,{padding:[28,28],maxZoom:17})}}
 // ---------- Asignar por polígono ----------
 function polyDraw(){if(!LP)return;LP.clearLayers();
@@ -500,6 +502,39 @@ function liveSet(on){
  else{if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;fix=null;if(LU)LU.clearLayers();$('liveBtn').textContent='📡 Mi ubicación: activar';$('centerBtn').style.display='none';$('nextBox').style.display='none'}}
 $('liveBtn').onclick=()=>liveSet(watchId===null);
 $('centerBtn').onclick=()=>{follow=true;$('centerBtn').style.display='none';if(fix&&LM)LM.setView([fix.lat,fix.lon],Math.max(LM.getZoom(),15))};
+// ---------- Modo de uso: Administrador / Grupo operativo ----------
+(function(){const st=document.createElement('style');st.textContent='body.gm .adm,body.gm [data-d],body.gm #e_d{display:none!important}';document.head.appendChild(st);
+ const A=e=>{if(e)e.classList.add('adm')};['polyBar','arLeg','arMsg','rnew','gch'].forEach(id=>A($(id)));
+ A($('polyChk').closest('label'));A($('arToggle').closest('.row'));A($('csv').closest('.row'));
+ const sec=document.querySelector('section.card'),bar=document.createElement('div');bar.style.cssText='display:flex;justify-content:flex-end;margin:6px 0';
+ bar.innerHTML='<button type="button" class="s sm" id="modoBtn"></button>';sec.parentNode.insertBefore(bar,sec)})();
+async function hsh(t){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ramys|'+t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of 'ramys|'+t)h=((h<<5)+h+c.charCodeAt(0))|0;return 'x'+h}}
+function modoAplicar(){const g=MODO.m==='grupo';document.body.classList.toggle('gm',g);
+ $('modoBtn').textContent=g?'👤 Grupo '+MODO.g:'👤 Modo: Administrador';
+ ['rg','grupo'].forEach(id=>{const e=$(id);if(g){e.value=MODO.g;e.readOnly=true;e.style.opacity='.75'}else{e.readOnly=false;e.style.opacity=''}});
+ if(g){gfil='all';try{localStorage.setItem('lum_grupo',MODO.g);localStorage.setItem('lum_ruta',JSON.stringify({d:hoy(),g:MODO.g}))}catch(e){}}
+ autoSig='';render();try{autoRuta()}catch(e){}}
+function modoDlg(){closeEd();const d=document.createElement('div');d.id='ed';d.className='ed';const g0=MODO.m==='grupo';
+ const lb='display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0';
+ d.innerHTML='<div class="card"><h2>Modo de uso</h2>'
+  +'<label style="'+lb+'"><input type="radio" name="mm" value="admin" '+(g0?'':'checked')+' style="width:auto;margin:0"><span><b>Administrador</b> · ve y asigna todos los grupos</span></label>'
+  +'<label style="'+lb+'"><input type="radio" name="mm" value="grupo" '+(g0?'checked':'')+' style="width:auto;margin:0"><span><b>Grupo operativo</b> · solo ve sus actividades y su ruta</span></label>'
+  +'<div id="mg" style="margin:6px 0"><label>Grupo operativo</label><input id="mgi" list="dg" autocomplete="off" value="'+esc(MODO.g)+'"></div>'
+  +'<div id="mc" style="margin:6px 0"><label id="mcl"></label><input id="mci" type="password" autocomplete="off"></div>'
+  +'<div class="msg" id="mm2"></div><div class="g2" style="margin-top:12px"><button type="button" id="mok">Guardar</button><button type="button" class="s" id="mcan">Cancelar</button></div></div>';
+ document.body.appendChild(d);
+ const val=()=>d.querySelector('input[name=mm]:checked').value,pinta=()=>{const v=val();$('mg').style.display=v==='grupo'?'':'none';
+  const need=g0&&MODO.h;$('mc').style.display=(need||v==='grupo')?'':'none';
+  $('mcl').textContent=need?'Código de administrador (obligatorio para cambiar el modo)':'Código de administrador para volver a este modo (opcional)'};
+ d.querySelectorAll('input[name=mm]').forEach(r=>r.onchange=pinta);pinta();
+ $('mcan').onclick=closeEd;
+ $('mok').onclick=async()=>{const v=val(),m=$('mm2'),cod=$('mci').value;m.style.color='var(--er)';
+  if(g0&&MODO.h&&(await hsh(cod))!==MODO.h){m.textContent='Código incorrecto.';return}
+  if(v==='grupo'){const g=canonG($('mgi').value);if(!g){m.textContent='Indique el grupo operativo.';return}
+   MODO={m:'grupo',g:g,h:cod?await hsh(cod):(g0?MODO.h:'')}}
+  else MODO={m:'admin',g:'',h:''};
+  try{localStorage.setItem('lum_modo',JSON.stringify(MODO))}catch(e){}closeEd();modoAplicar()}}
+$('modoBtn').onclick=modoDlg;modoAplicar();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&areasDay())drawAreas()});
 drawAreas();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(typeof LM!=='undefined'&&LM)LM.invalidateSize();autoRuta();drawMap()}});
