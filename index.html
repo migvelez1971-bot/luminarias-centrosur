@@ -71,13 +71,16 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <div class="g2" style="margin-top:8px"><div><label>Este (m)</label><input id="ae" inputmode="decimal" placeholder="Toque para cargar su ubicación"></div><div><label>Norte (m)</label><input id="an" inputmode="decimal" placeholder="Toque para cargar su ubicación"></div></div>
 <div class="msg" id="am">Seleccione una agencia, o toque Este/Norte para cargar su ubicación actual.</div>
 <div style="margin-top:8px"><label>Tiempo promedio de actividad <span style="font-size:12px">(min)</span></label><input id="srv" type="number" value="15" min="0" inputmode="numeric"></div>
-<div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px;align-items:end;margin-top:8px"><div><label>Ingrese grupo operativo:</label><input id="rg" list="dg" autocomplete="off" autocapitalize="characters" placeholder="Ej. 41A — vacío = todas las pendientes" title="Vacío = todas las pendientes"></div><button id="ruta" type="button" style="font-size:14px;padding:9px 6px">⚡ Calcular ruta y abrir en Google Maps</button></div>
+<div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px;align-items:end;margin-top:8px"><div><label>Ingrese grupo operativo:</label><input id="rg" list="dg" autocomplete="off" autocapitalize="characters" placeholder="Ej. 41A — vacío = todas las pendientes" title="Vacío = todas las pendientes"></div><button id="ruta" type="button" style="font-size:14px;padding:9px 6px">⚡ Calcular ruta</button></div>
 <div class="row" style="margin-top:8px"><button type="button" class="s sm" id="pAll">☑ Marcar las pendientes del grupo</button><button type="button" class="s sm" id="pNone">☐ Quitar marcas de hoy</button><button type="button" class="s sm" id="pSum">📋 Resumen de actividades</button></div>
 <div class="msg" id="pcount"></div>
 <datalist id="dg"></datalist>
 <div class="kpi"><div><b id="kd">—</b><span>Distancia</span></div><div><b id="kt">—</b><span>Traslado</span></div><div><b id="kc">—</b><span>Total con trabajo</span></div></div>
 <div class="row" style="margin-top:10px"><button type="button" class="s sm" id="arToggle">👁 Áreas: visibles</button><button type="button" class="s sm" id="arRefresh">🔄 Refrescar áreas</button></div>
 <div id="arLeg" style="font-size:13px;margin-top:6px"></div><div class="msg" id="arMsg"></div>
+<div class="row" style="margin-top:10px;flex-wrap:wrap"><button type="button" class="s sm" id="liveBtn">📡 Mi ubicación: activar</button><button type="button" class="s sm" id="centerBtn" style="display:none">🎯 Centrar en mí</button></div>
+<div id="nextBox" style="display:none;margin:8px 0;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--ok-bg,#eef8f1);font-size:14px"></div>
+<div class="msg" id="rtmsg"></div>
 <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600;font-size:14px"><input type="checkbox" id="polyChk" style="width:auto;margin:0"> ✏️ Asignar por polígono (dibujar un área en el mapa)</label>
 <div id="polyBar" style="display:none;margin:6px 0"><div class="msg" id="pmsg"></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px"><button type="button" class="s" id="polyUndo" style="font-size:13px;padding:9px 4px">↩ Deshacer</button><button type="button" id="polyOk" style="font-size:13px;padding:9px 4px">✔ Cerrar y asignar</button><button type="button" class="s" id="polyCancel" style="font-size:13px;padding:9px 4px">✖ Cancelar</button></div></div>
 <div id="lmap" style="display:none;height:340px;border:1px solid var(--bd);border-radius:12px;overflow:hidden;position:relative;z-index:0"></div>
@@ -282,7 +285,7 @@ const nb=(n,l,id)=>'<div style="min-width:84px"><label style="display:flex;align
  li=(c,h)=>'<li style="list-style:none;display:flex;gap:6px;align-items:flex-start;margin:0 0 10px">'+c+'<div style="flex:1;min-width:0">'+h+'</div></li>',N=route.length,TC=23;
 $('orden').style.paddingLeft='0';
 $('orden').innerHTML=li(nb(1,'A',''),'<b>Salida: '+esc(partNombre())+'</b><br><span class="utm">'+fe(o)+'</span>')+route.map((r,j)=>li(nb(j+2,(N>TC?'T'+(Math.floor(j/TC)+1)+' · ':'')+String.fromCharCode(66+(j%TC)),r.id),`${esc(r.poste)} — ${esc(r.falla)} ${r.tipo&&r.tipo!=='—'?'<span class="sub">('+esc(r.tipo)+')</span>':''}${r.grupo?' · <b>'+esc(r.grupo)+'</b>':''}${r.obs?'<br><span class="sub">'+esc(r.obs)+'</span>':''}<br><span class="utm">${fe(r)}</span>${(r.fotoid?' '+fotoLinks(r):'')}`)).join('')+li(nb(N+2,(N>TC?'T'+(Math.floor((N-1)/TC)+1)+' · ':'')+String.fromCharCode(67+((N-1)%TC)),''),'<b>Regreso: '+esc(partNombre())+'</b><br><span class="utm">'+fe(o)+'</span>');
-$('m2').textContent='Ruta del grupo '+G+': '+pend.length+' actividad(es) marcada(s) para hoy. Ruta cerrada: sale y regresa a «'+partNombre()+'». Distancia, Traslado y Total con trabajo son estimaciones; Google Maps muestra la distancia y el tiempo reales (y los puntos en latitud/longitud; el listado de arriba los da en UTM).';drawMap()}
+$('m2').textContent='Ruta del grupo '+G+': '+pend.length+' actividad(es) marcada(s) para hoy. Ruta cerrada: sale y regresa a «'+partNombre()+'». Distancia, Traslado y Total con trabajo se estiman primero en línea recta y se ajustan al recorrido por calles cuando hay conexión. Los números del listado son los mismos del mapa.';drawMap()}
 let part=null;try{part=JSON.parse(localStorage.getItem('lum_partida')||'null')}catch(e){}
 function partSave(){try{localStorage.setItem('lum_partida',JSON.stringify(part))}catch(e){}}
 function partNombre(){return part&&part.nombre?part.nombre:'Punto de partida'}
@@ -307,7 +310,7 @@ const autoGpsP=()=>{if(!autoTriedP&&!$('ae').value&&!$('an').value){autoTriedP=t
 ['ae','an'].forEach(i=>{$(i).addEventListener('focus',autoGpsP);$(i).addEventListener('click',autoGpsP);$(i).addEventListener('input',()=>{if(!$('ae').value&&!$('an').value){autoTriedP=false;return}const q=agRead();if(q){part={modo:'manual',nombre:'Punto ingresado manualmente',lat:q.lat,lon:q.lon};partSave();$('asel').value='';$('am').textContent='Punto de partida ingresado manualmente.';recalcRuta()}})});
 function tramoUrl(k){const C=23,S=route.slice(k*C,k*C+C);if(!S.length)return null;const last=(k+1)*C>=route.length,P=[k?route[k*C-1]:start].concat(S,last?[start]:[]);return 'https://www.google.com/maps/dir/'+P.map(p=>p.lat.toFixed(6)+','+p.lon.toFixed(6)).join('/')+'/data=!4m2!4m1!3e0'}
 function openTramo(k){const u=tramoUrl(k);if(!u)return;const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
-function tramos(){try{arRoute()}catch(e){}const n=Math.ceil(route.length/23),st='display:block;text-align:center;background:var(--ok);color:#fff;border-radius:8px;text-decoration:none;font-weight:600;padding:12px;margin-top:8px';$('tramos').innerHTML=!n?'':Array.from({length:n},(_,k)=>`<a style="${st}" href="${tramoUrl(k).replace(/&/g,'&amp;')}" target="_blank" rel="noopener">🗺 ${n>1?'Tramo '+(k+1)+' de '+n+' · ':''}Ver ruta en Google Maps</a>`).join('')+(n>1?'<div class="msg">Google Maps admite hasta 25 puntos por enlace: abra cada tramo en orden.</div>':'')}
+function tramos(){try{arRoute()}catch(e){}setTimeout(()=>{try{roadRoute();nextUpd()}catch(e){}},0);const n=Math.ceil(route.length/23),st='display:block;text-align:center;background:var(--ok);color:#fff;border-radius:8px;text-decoration:none;font-weight:600;padding:12px;margin-top:8px';$('tramos').innerHTML=!n?'':Array.from({length:n},(_,k)=>`<a style="${st}" href="${tramoUrl(k).replace(/&/g,'&amp;')}" target="_blank" rel="noopener">🗺 ${n>1?'Tramo '+(k+1)+' de '+n+' · ':''}Abrir en Google Maps (opcional)</a>`).join('')+(n>1?'<div class="msg">Google Maps admite hasta 25 puntos por enlace: abra cada tramo en orden.</div>':'')}
 $('tramos').onclick=e=>{const b=e.target.closest('[data-k]');if(b)openTramo(+b.dataset.k)};
 function rutaOrigen(){const q=agRead();return q||(part?{lat:part.lat,lon:part.lon}:null)}
 let autoSig='';
@@ -321,11 +324,11 @@ function nuevaRuta(){route=[];start=null;autoSig='';lastTr=null;try{localStorage
  $('rg').value='';$('rg').dispatchEvent(new Event('input'));drawMap();$('rg').scrollIntoView({block:'center',behavior:'smooth'});$('rg').focus()}
 $('rnew').onclick=nuevaRuta;
 $('obs').addEventListener('blur',()=>{$('obs').value=fraseObs($('obs').value)});
-$('ruta').onclick=()=>{const G=$('rg').value.trim();if(!planRows().length){route=[];drawMap();return $('m2').textContent=G?'No hay actividades marcadas para hoy del grupo '+G+'. Marque ☑ junto a «Mant.» en la hoja de registros (sección 3) o use «Marcar las pendientes del grupo».':'Ingrese el grupo operativo y marque las actividades de la jornada.'}const p=rutaOrigen();if(!p)return $('m2').textContent='Seleccione la agencia de partida o cargue su ubicación actual (toque Este o Norte) antes de calcular la ruta.';try{localStorage.setItem('lum_ruta',JSON.stringify({d:hoy(),g:G}))}catch(e){}autoSig=planRows().map(r=>r.id).sort().join(',')+'|'+G+'|'+p.lat.toFixed(5)+','+p.lon.toFixed(5);calc({lat:p.lat,lon:p.lon});tramos();if(route.length)openTramo(0)};
+$('ruta').onclick=()=>{const G=$('rg').value.trim();if(!planRows().length){route=[];drawMap();return $('m2').textContent=G?'No hay actividades marcadas para hoy del grupo '+G+'. Marque ☑ junto a «Mant.» en la hoja de registros (sección 3) o use «Marcar las pendientes del grupo».':'Ingrese el grupo operativo y marque las actividades de la jornada.'}const p=rutaOrigen();if(!p)return $('m2').textContent='Seleccione la agencia de partida o cargue su ubicación actual (toque Este o Norte) antes de calcular la ruta.';try{localStorage.setItem('lum_ruta',JSON.stringify({d:hoy(),g:G}))}catch(e){}autoSig=planRows().map(r=>r.id).sort().join(',')+'|'+G+'|'+p.lat.toFixed(5)+','+p.lon.toFixed(5);calc({lat:p.lat,lon:p.lon});tramos();if(route.length){const mp=$('lmap').offsetParent?$('lmap'):$('map');if(mp.scrollIntoView)mp.scrollIntoView({behavior:'smooth',block:'center'})}};
 agOpciones();fillPart();permCheck();setupOut();
 // ---------- Mapa esquemático ----------
 // ---------- Mapa con fondo (Leaflet + OpenStreetMap / satélite) ----------
-let LM=null,LG=null,lmState='idle',lmSig=null,LP=null,LA=null,polyOn=false,polyPts=[];
+let LM=null,LG=null,lmState='idle',lmSig=null,LP=null,LA=null,LU=null,polyOn=false,polyPts=[],ROAD=null,watchId=null,fix=null,follow=true;
 const LCDN=['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/','https://unpkg.com/leaflet@1.9.4/dist/'];
 function loadLeaflet(i){i=i||0;if(i===0){if(lmState!=='idle')return;lmState='loading'}
  if(i>=LCDN.length){lmState='fail';return}
@@ -339,12 +342,13 @@ function initLM(){const el=$('lmap');el.style.display='block';$('map').style.dis
   osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
  LM=L.map(el,{layers:[calles]}).setView([-2.7167,-78.8833],13);
  L.control.layers({'Calles':calles,'Satélite':sat,'OpenStreetMap':osm},null,{position:'topright',collapsed:true}).addTo(LM);
- LA=L.layerGroup().addTo(LM);LG=L.layerGroup().addTo(LM);LP=L.layerGroup().addTo(LM);LM.on('click',e=>{if(polyOn)polyAdd(e.latlng)});
+ LA=L.layerGroup().addTo(LM);LG=L.layerGroup().addTo(LM);LP=L.layerGroup().addTo(LM);LU=L.layerGroup().addTo(LM);LM.on('dragstart',()=>{if(watchId!==null){follow=false;$('centerBtn').style.display=''}});LM.on('click',e=>{if(polyOn)polyAdd(e.latlng)});
  LM.scrollWheelZoom.disable();LM.on('click',()=>LM.scrollWheelZoom.enable());el.addEventListener('mouseleave',()=>LM.scrollWheelZoom.disable());
  setTimeout(()=>{if(LM)LM.invalidateSize()},60)}
 function drawLM(){try{drawAreas()}catch(e){}LG.clearLayers();const b=[],ok=r=>isFinite(r.lat)&&isFinite(r.lon),tiene=route.length>0,gris=$('mshow')?$('mshow').checked:true,popup=(r,i)=>'<b>'+esc(r.poste)+'</b><br>'+esc(r.falla)+'<br>'+esc(r.mant)+' · '+(r.grupo?'Grupo '+esc(r.grupo):'Sin grupo asignado')+(i>=0?'<br>Orden de visita: '+(i+2):'')+'<br><a href="https://www.google.com/maps/search/?api=1&query='+r.lat+','+r.lon+'" target="_blank" rel="noopener">Abrir en Google Maps</a>';
  const path=start&&tiene?[start].concat(route,[start]).filter(ok):[];
- if(path.length>1)L.polyline(path.map(p=>[p.lat,p.lon]),{color:'#1d6fd8',weight:4,dashArray:'7 7',opacity:.95}).addTo(LG);
+ if(ROAD&&ROAD.sig===roadSig()&&ROAD.pts.length>1)L.polyline(ROAD.pts,{color:'#1d6fd8',weight:5,opacity:.9}).addTo(LG);
+ else if(path.length>1)L.polyline(path.map(p=>[p.lat,p.lon]),{color:'#1d6fd8',weight:4,dashArray:'7 7',opacity:.95}).addTo(LG);
  rows.filter(ok).forEach(r=>{const i=route.findIndex(x=>x.id===r.id);
   if(tiene&&i<0){if(!gris)return;L.circleMarker([r.lat,r.lon],{radius:5,color:'#ffffff',weight:1,fillColor:'#9aa5b1',fillOpacity:.65}).bindPopup(popup(r,-1)).addTo(LG);return}
   const m=L.circleMarker([r.lat,r.lon],{radius:7,color:'#ffffff',weight:2,fillColor:r.mant==='Ejecutado'?'#1f9d55':'#d93a3a',fillOpacity:1}).addTo(LG);
@@ -458,6 +462,44 @@ $('orden').addEventListener('change',e=>{const c=e.target.closest('[data-ej]');i
    if(save){st[key]=open?1:0;try{localStorage.setItem('lum_plegado',JSON.stringify(st))}catch(e){}}
    if(open&&key==='2')setTimeout(()=>{try{if(LM)LM.invalidateSize();drawMap()}catch(e){}},60)};
   b.onclick=()=>set(body.style.display==='none',true);h.appendChild(b);set(st[key]!==0,false)})})();
+// ---------- Ruta por calles (OSRM), ubicación en vivo y siguiente parada ----------
+function roadSig(){return route.length&&start?route.map(r=>r.id).join(',')+'|'+start.lat.toFixed(5)+','+start.lon.toFixed(5):''}
+function roadApply(){if(!ROAD||ROAD.sig!==roadSig())return;
+ $('kd').textContent=ROAD.km.toFixed(1)+' km';lastTr=ROAD.min;$('kt').textContent=fmt(ROAD.min);$('kc').textContent=fmt(ROAD.min+(num($('srv').value)||0)*route.length);
+ $('rtmsg').style.color='var(--ok)';$('rtmsg').textContent='✔ Recorrido por calles: '+ROAD.km.toFixed(1)+' km · '+fmt(ROAD.min)+' de traslado (sin contar el tiempo de trabajo).'}
+async function roadRoute(){const sig=roadSig();if(!sig){$('rtmsg').textContent='';return}
+ if(ROAD&&ROAD.sig===sig){roadApply();drawMap();return}
+ const C=23,n=Math.ceil(route.length/C);let pts=[],dist=0,dur=0;$('rtmsg').style.color='';$('rtmsg').textContent='Calculando el recorrido por calles…';
+ try{for(let k=0;k<n;k++){const S=route.slice(k*C,k*C+C),P=[k?route[k*C-1]:start].concat(S,(k+1)*C>=route.length?[start]:[]);
+   const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
+   const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+P.map(q=>(+q.lon).toFixed(6)+','+(+q.lat).toFixed(6)).join(';')+'?overview=full&geometries=geojson',{signal:ctl.signal});clearTimeout(tm);
+   const j=await r.json();if(j.code!=='Ok'||!j.routes||!j.routes[0])throw new Error(j.code||'sin ruta');
+   const rt=j.routes[0];dist+=rt.distance;dur+=rt.duration;pts=pts.concat(rt.geometry.coordinates.map(c=>[c[1],c[0]]))}
+  if(roadSig()!==sig)return;               // la ruta cambió mientras se calculaba
+  ROAD={sig:sig,pts:pts,km:dist/1000,min:dur/60};roadApply();drawMap()}
+ catch(e){if(roadSig()!==sig)return;$('rtmsg').style.color='var(--er)';$('rtmsg').textContent='No se pudo trazar el recorrido por calles (sin conexión o servicio ocupado). Se muestra la línea recta y la distancia estimada.'}}
+function hvk(a,b){const t=x=>x*Math.PI/180,R=6371,dl=t(b.lat-a.lat),dn=t(b.lon-a.lon),q=Math.sin(dl/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(q))}
+function nextUpd(){const bx=$('nextBox');if(watchId===null){bx.style.display='none';return}bx.style.display='block';
+ if(!route.length){bx.textContent='Genere la ruta del grupo para ver la siguiente parada.';return}
+ if(!fix){bx.textContent='Buscando su ubicación…';return}
+ const r=route[0],d=hvk(fix,r),km=d*1.3,mn=km/30*60;
+ bx.innerHTML='<b>Siguiente parada: n.º 2 · poste '+esc(r.poste)+'</b> — '+esc(r.falla)+'<br>'
+  +(d<0.05?'📍 Está en el lugar (a menos de 50 m).':'≈ '+km.toFixed(1)+' km · ≈ '+fmt(mn)+' <span class="sub">(estimado desde su ubicación)</span>')
+  +'<br><a href="https://www.google.com/maps/dir/?api=1&destination='+r.lat+','+r.lon+'&travelmode=driving" target="_blank" rel="noopener">🧭 Navegar a esta parada en Google Maps</a>'
+  +(fix.acc>100?'<br><span class="sub">Precisión del GPS baja: ±'+Math.round(fix.acc)+' m</span>':'')}
+function liveFix(p){const first=!fix;fix={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};if(!LU||!LM)return;LU.clearLayers();
+ if(fix.acc<2000)L.circle([fix.lat,fix.lon],{radius:fix.acc,color:'#2563eb',weight:1,fillColor:'#2563eb',fillOpacity:.12,interactive:false}).addTo(LU);
+ L.circleMarker([fix.lat,fix.lon],{radius:8,color:'#ffffff',weight:3,fillColor:'#2563eb',fillOpacity:1,interactive:false}).addTo(LU);
+ if(follow){if(first)LM.setView([fix.lat,fix.lon],Math.max(LM.getZoom(),15));else LM.panTo([fix.lat,fix.lon])}
+ nextUpd()}
+function liveSet(on){
+ if(on){if(!navigator.geolocation){alert('Este navegador no ofrece geolocalización.');return}
+  if(lmState!=='ready'||!LM){alert('El mapa con fondo aún no está disponible (requiere conexión a internet). Espere a que cargue e intente de nuevo.');return}
+  follow=true;fix=null;$('liveBtn').textContent='📡 Mi ubicación: desactivar';$('centerBtn').style.display='none';
+  watchId=navigator.geolocation.watchPosition(liveFix,e=>{if(e&&e.code===1){liveSet(false);$('rtmsg').style.color='var(--er)';$('rtmsg').textContent='No se concedió el permiso de ubicación (vea «¿El GPS no funciona?» en la sección 1).'}else if(watchId!==null){$('nextBox').style.display='block';$('nextBox').textContent='Buscando señal de GPS…'}},{enableHighAccuracy:true,maximumAge:3000,timeout:25000});nextUpd()}
+ else{if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;fix=null;if(LU)LU.clearLayers();$('liveBtn').textContent='📡 Mi ubicación: activar';$('centerBtn').style.display='none';$('nextBox').style.display='none'}}
+$('liveBtn').onclick=()=>liveSet(watchId===null);
+$('centerBtn').onclick=()=>{follow=true;$('centerBtn').style.display='none';if(fix&&LM)LM.setView([fix.lat,fix.lon],Math.max(LM.getZoom(),15))};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&areasDay())drawAreas()});
 drawAreas();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(typeof LM!=='undefined'&&LM)LM.invalidateSize();autoRuta();drawMap()}});
