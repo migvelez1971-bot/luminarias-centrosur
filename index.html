@@ -472,7 +472,7 @@ async function roadRoute(){const sig=roadSig();if(!sig){$('rtmsg').textContent='
  const C=23,n=Math.ceil(route.length/C);let pts=[],dist=0,dur=0;$('rtmsg').style.color='';$('rtmsg').textContent='Calculando el recorrido por calles…';
  try{for(let k=0;k<n;k++){const S=route.slice(k*C,k*C+C),P=[k?route[k*C-1]:start].concat(S,(k+1)*C>=route.length?[start]:[]);
    const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
-   const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+P.map(q=>(+q.lon).toFixed(6)+','+(+q.lat).toFixed(6)).join(';')+'?overview=full&geometries=geojson',{signal:ctl.signal});clearTimeout(tm);
+   const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+P.map(q=>(+q.lon).toFixed(6)+','+(+q.lat).toFixed(6)).join(';')+'?overview=full&geometries=geojson&continue_straight=false',{signal:ctl.signal});clearTimeout(tm);
    const j=await r.json();if(j.code!=='Ok'||!j.routes||!j.routes[0])throw new Error(j.code||'sin ruta');
    const rt=j.routes[0];dist+=rt.distance;dur+=rt.duration;pts=pts.concat(rt.geometry.coordinates.map(c=>[c[1],c[0]]))}
   if(roadSig()!==sig)return;               // la ruta cambió mientras se calculaba
