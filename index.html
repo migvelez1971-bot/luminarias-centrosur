@@ -218,18 +218,23 @@ const PN_LUG='Azuay Cañar Morona Santiago Cuenca Girón Gualaceo Nabón Paute P
 const nfk=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const PN=new Map();(PN_LUG+' '+PN_NOM).split(/\s+/).forEach(w=>{if(w)PN.set(nfk(w),w.normalize('NFC'))});
 const PN_T=new Set(PN_TRIG.split(' ')),PN_S=new Set(PN_STOP.split(' '));
+const FR_ACR={mv:'MV',bt:'BT',mt:'MT',at:'AT',ap:'AP',led:'LED',utm:'UTM',gps:'GPS',gis:'GIS',pvc:'PVC',kva:'kVA',kv:'kV',kw:'kW',kwh:'kWh',w:'W'},
+ FR_COM=new Set('poste postes luminaria luminarias lampara lamparas medidor medidores cable cables linea lineas red redes transformador cambio retiro instalacion inspeccion acometida tensor aplomado recalibrado poda vegetacion servicio electrico electrica falla fallas dano arbol arboles via calle junto frente cerca vecino casa camino hormigon madera metalico sodio luz apagada apagado encendida intermitente caido caida chocado chocada estable observacion informacion trabajo trabajos actividad actividades grupo eventual nuevo nueva antiguo antigua existe existen necesario posible modificacion consignacion puesto seccion tension media baja alta conexion suelta suelto extremo entrada adecuaciones numero con sin para por del los las una uno unos unas esta este esto como pero muy mas'.split(' '));
 function fraseObs(t){t=String(t||'').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').trim();if(!t)return t;
- const mixto=/[a-záéíóúñü]/.test(t),cap=x=>x.charAt(0).toUpperCase()+x.slice(1);
+ const mixto=/[a-záéíóúñü]/.test(t),cap=x=>x.charAt(0).toUpperCase()+x.slice(1),
+  body=(t.match(/[A-Za-zÁÉÍÓÚÑáéíóúñü]{3,}/g)||[]).slice(1),tc=body.filter(w=>/^[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+$/.test(w)).length,
+  titulo=body.length>=3&&tc/body.length>=.6;   // texto escrito con mayúscula en cada palabra (teclado «Poner en mayúscula cada palabra»)
  let ini=true,trig=false;
  return t.split(/(\s+)/).map(tok=>{
   if(!tok||/^\s+$/.test(tok)){if(tok&&tok.indexOf('\n')>=0)ini=true;return tok}
   const m=tok.match(/^([(¿¡"“'\[]*)(.*?)([.,;:!?)"”'\]]*)$/),pre=m[1],core=m[2],suf=m[3];
   if(!core)return tok;
-  const k=nfk(core);let out;
-  if(mixto&&/^[A-ZÁÉÍÓÚÑÜ][a-záéíóúñü]+$/.test(core))out=core;                       // nombre propio escrito con inicial mayúscula: se respeta
-  else if(PN.has(k))out=PN.get(k);                                                  // localidades, parroquias, cantones, nombres y apellidos conocidos
+  const k=nfk(core),com=FR_COM.has(k)||PN_S.has(k);let out;
+  if(FR_ACR[k])out=FR_ACR[k];                                                         // siglas y unidades técnicas conocidas (MV, BT, AP, kVA…)
+  else if(PN.has(k))out=PN.get(k);                                                    // localidades, parroquias, cantones, nombres y apellidos conocidos
   else if(trig&&!PN_S.has(k)&&/^[a-zñáéíóúü]+$/.test(k)&&core.length>2)out=cap(core.toLowerCase()); // palabra que sigue a «sector», «parroquia», «compañera»…
-  else if(mixto&&(/^[A-ZÁÉÍÓÚÑÜ]{2,4}$/.test(core)||(/\d/.test(core)&&/[A-ZÁÉÍÓÚÑÜ]/.test(core))))out=core; // siglas y códigos
+  else if(mixto&&!titulo&&!com&&/^[A-ZÁÉÍÓÚÑÜ][a-záéíóúñü]+$/.test(core))out=core;      // nombre propio escrito con inicial mayúscula: se respeta
+  else if(mixto&&!com&&(/^[A-ZÁÉÍÓÚÑÜ]{2,4}$/.test(core)||(/\d/.test(core)&&/[A-ZÁÉÍÓÚÑÜ]/.test(core))))out=core; // otras siglas y códigos (41A)
   else out=core.toLowerCase();
   if(ini&&/[a-záéíóúñü]/.test(out.charAt(0)))out=cap(out);
   ini=/[.!?]$/.test(suf);trig=PN_T.has(k);
@@ -389,7 +394,8 @@ $('polyOk').onclick=()=>{const G=canonG($('rg').value);
  if(!G){$('pmsg').style.color='var(--er)';$('pmsg').textContent='Ingrese primero el grupo operativo en el cuadro «Ingrese grupo operativo».';$('rg').focus();return}
  if(polyPts.length<3){$('pmsg').style.color='var(--er)';$('pmsg').textContent='Marque al menos 3 vértices para cerrar el área.';return}
  const K=ng(G),L=rows.filter(r=>r.mant!=='Ejecutado'&&isFinite(r.lat)&&isFinite(r.lon)&&polyIn(+r.lat,+r.lon));
- dlgPoly(G,L,L.filter(r=>!ng(r.grupo)),L.filter(r=>ng(r.grupo)===K),L.filter(r=>ng(r.grupo)&&ng(r.grupo)!==K))};
+ const go=()=>dlgPoly(G,L,L.filter(r=>!ng(r.grupo)),L.filter(r=>ng(r.grupo)===K),L.filter(r=>ng(r.grupo)&&ng(r.grupo)!==K));
+ areasDay();const ea=AREAS.g[G];if(ea&&ea.polys.length)dlgDupArea(G,ea.polys.length,go);else go()};
 // ---------- Resumen de actividades marcadas para hoy ----------
 function dlgResumen(){closeEd();const g=ng($('rg').value),G=canonG($('rg').value);
  const S=rows.filter(r=>r.mant!=='Ejecutado'&&r.plan===hoy()&&(!g||ng(r.grupo)===g));
@@ -432,7 +438,7 @@ function arRebuild(G){const e=arEntry(G),P=arPts(G);
 function arRoute(){areasDay();const G=canonG($('rg').value);if(!G||!route.length)return;arRebuild(G);areasSave();drawAreas()}
 function drawAreas(){areasDay();if(LA)LA.clearLayers();let h='';
  Object.keys(AREAS.g).sort().forEach(G=>{const e=AREAS.g[G],n=arPts(G).length;
-  h+='<span style="margin-right:12px;white-space:nowrap"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:'+e.c+';margin-right:4px;vertical-align:-1px"></span>'+esc(G)+' ('+n+')</span>';
+  h+='<span style="margin-right:12px;white-space:nowrap"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:'+e.c+';margin-right:4px;vertical-align:-1px"></span>'+esc(G)+' ('+n+')'+(e.polys.length>1?' · '+e.polys.length+' áreas':'')+(e.polys.length?' <button type="button" data-arx="'+esc(G)+'" title="Quitar las áreas dibujadas de este grupo" class="s sm" style="padding:0 6px;margin:0 0 0 2px">✖</button>':'')+'</span>';
   if(!AR_ON||!LA)return;
   const sh=e.polys.map(q=>[q,false]).concat(e.auto?[[e.auto,e.polys.length>0]]:[]);
   sh.forEach(x=>L.polygon(x[0],{color:e.c,weight:2.5,fillColor:e.c,fillOpacity:.13,dashArray:x[1]?'6 5':null,interactive:false}).addTo(LA));
@@ -535,6 +541,16 @@ function modoDlg(){closeEd();const d=document.createElement('div');d.id='ed';d.c
   else MODO={m:'admin',g:'',h:''};
   try{localStorage.setItem('lum_modo',JSON.stringify(MODO))}catch(e){}closeEd();modoAplicar()}}
 $('modoBtn').onclick=modoDlg;modoAplicar();
+// ---------- Validador: un grupo con más de un área ----------
+function dlgDupArea(G,n,ok){closeEd();const d=document.createElement('div');d.id='ed';d.className='ed';
+ d.innerHTML='<div class="card"><h2>El grupo ya tiene un área</h2><div style="font-size:15px;margin:0 0 12px">El grupo <b>'+esc(G)+'</b> ya tiene <b>'+n+'</b> área'+(n>1?'s':'')+' asignada'+(n>1?'s':'')+' hoy. Normalmente una cuadrilla trabaja en una sola área. ¿Qué desea hacer con esta nueva área?</div>'
+  +'<button type="button" id="dd1">✔ Ratificar: el grupo trabajará en ambas áreas</button><button type="button" class="s" id="dd2" style="margin-top:8px">🗑 Eliminar esta nueva área</button></div>';
+ document.body.appendChild(d);
+ $('dd1').onclick=()=>{closeEd();ok()};
+ $('dd2').onclick=()=>{closeEd();polyPts=[];polyDraw();$('pmsg').style.color='var(--er)';$('pmsg').textContent='Se eliminó el área nueva: el grupo '+G+' conserva su área. No se asignó ninguna actividad.'}}
+$('arLeg').onclick=e=>{const b=e.target.closest('[data-arx]');if(!b)return;const G=b.dataset.arx;
+ if(!confirm('¿Quitar del mapa las áreas dibujadas del grupo '+G+'? Las actividades ya asignadas al grupo no cambian.'))return;
+ const e2=AREAS.g[G];if(e2){e2.polys=[];arRebuild(G);areasSave();drawAreas()}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&areasDay())drawAreas()});
 drawAreas();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(typeof LM!=='undefined'&&LM)LM.invalidateSize();autoRuta();drawMap()}});
