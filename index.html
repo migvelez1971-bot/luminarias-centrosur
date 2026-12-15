@@ -71,12 +71,12 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <div class="g2" style="margin-top:8px"><div><label>Este (m)</label><input id="ae" inputmode="decimal" placeholder="Toque para cargar su ubicación"></div><div><label>Norte (m)</label><input id="an" inputmode="decimal" placeholder="Toque para cargar su ubicación"></div></div>
 <div class="msg" id="am">Seleccione una agencia, o toque Este/Norte para cargar su ubicación actual.</div>
 <div style="margin-top:8px"><label>Tiempo promedio de actividad <span style="font-size:12px">(min)</span></label><input id="srv" type="number" value="15" min="0" inputmode="numeric"></div>
-<div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px;align-items:end;margin-top:8px"><div><label>Ingrese grupo operativo:</label><input id="rg" list="dg" autocomplete="off" autocapitalize="characters" placeholder="Ej. 41A — vacío = todas las pendientes" title="Vacío = todas las pendientes"></div><button id="ruta" type="button" style="font-size:14px;padding:9px 6px">⚡ Calcular ruta</button></div>
+<div id="gbar" style="display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px;align-items:end;margin-top:8px"><div><label>Ingrese grupo operativo:</label><input id="rg" list="dg" autocomplete="off" autocapitalize="characters" placeholder="Ej. 41A — vacío = todas" title="Vacío = todas las pendientes"></div><button type="button" class="s adm" id="arToggle" style="font-size:13px;padding:9px 4px">👁 Áreas: visibles</button><button type="button" class="s adm" id="arRefresh" style="font-size:13px;padding:9px 4px">🔄 Refrescar áreas</button></div>
+<div id="rbar" style="display:grid;grid-template-columns:1.3fr 1fr 1.2fr;gap:8px;margin-top:8px"><button id="ruta" type="button" style="font-size:14px;padding:9px 4px">⚡ Calcular ruta</button><button type="button" class="s" id="rnew" title="Limpiar la ruta y elegir otro grupo" style="font-size:14px;padding:9px 4px">🔄 Nueva ruta</button><button type="button" class="s adm" id="rreset" title="Borrar las marcas, rutas y áreas de hoy" style="font-size:14px;padding:9px 4px">🧹 Reiniciar jornada</button></div>
 <div class="row" style="margin-top:8px"><button type="button" class="s sm" id="pAll">☑ Marcar las pendientes del grupo</button><button type="button" class="s sm" id="pNone">☐ Quitar marcas de hoy</button><button type="button" class="s sm" id="pSum">📋 Resumen de actividades</button></div>
 <div class="msg" id="pcount"></div>
 <datalist id="dg"></datalist>
 <div class="kpi"><div><b id="kd">—</b><span>Distancia</span></div><div><b id="kt">—</b><span>Traslado</span></div><div><b id="kc">—</b><span>Total con trabajo</span></div></div>
-<div class="row" style="margin-top:10px"><button type="button" class="s sm" id="arToggle">👁 Áreas: visibles</button><button type="button" class="s sm" id="arRefresh">🔄 Refrescar áreas</button></div>
 <div id="arLeg" style="font-size:13px;margin-top:6px"></div><div class="msg" id="arMsg"></div>
 <div class="row" style="margin-top:10px;flex-wrap:wrap"><button type="button" class="s sm" id="liveBtn">📡 Mi ubicación: activar</button><button type="button" class="s sm" id="centerBtn" style="display:none">🎯 Centrar en mí</button></div>
 <div id="nextBox" style="display:none;margin:8px 0;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--ok-bg,#eef8f1);font-size:14px"></div>
@@ -87,7 +87,7 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <svg class="map" id="map" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"></svg>
 <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:400;font-size:13px"><input type="checkbox" id="mshow" checked style="width:auto;margin:0"> Mostrar en gris las demás actividades (no incluidas en la ruta)</label>
 <div class="msg">Al calcular la ruta se destacan solo las actividades marcadas para hoy del grupo indicado (numeradas, en orden de visita); las demás quedan en gris. Verde = ejecutado, azul = punto de partida. Toque un punto para ver su detalle y use el botón de capas (arriba a la derecha) para cambiar el fondo.</div>
-<ol id="orden"></ol><div id="tramos"></div><button type="button" class="s adm" id="rreset" style="width:100%;margin-top:8px">🧹 Reiniciar jornada (borrar marcas, rutas y áreas de hoy)</button><button type="button" class="s" id="rnew" style="width:100%;margin-top:8px">🔄 Nueva ruta: limpiar y elegir otro grupo</button><div class="msg" style="text-align:right;margin-top:2px">Versión 10-dic-2026 · cambio 3</div><div class="msg" id="m2"></div></section>
+<ol id="orden"></ol><div id="tramos"></div><div class="msg" style="text-align:right;margin-top:6px">Versión 15-dic-2026 · cambio 30</div><div class="msg" id="m2"></div></section>
 
 <section class="card wide"><h2>3. Hoja de registros <span class="sub" id="cnt"></span></h2>
 <div class="row"><button class="s" id="csv" type="button">⬇ Descargar CSV (Excel/Sheets)</button><button class="s" id="cp" type="button">Copiar para pegar en Sheets</button></div>
@@ -515,7 +515,7 @@ function liveSet(on){
 $('liveBtn').onclick=()=>liveSet(watchId===null);
 $('centerBtn').onclick=()=>{follow=true;$('centerBtn').style.display='none';if(fix&&LM)LM.setView([fix.lat,fix.lon],Math.max(LM.getZoom(),15))};
 // ---------- Modo de uso: Administrador / Grupo operativo ----------
-(function(){const st=document.createElement('style');st.textContent='body.gm .adm,body.gm [data-d],body.gm #e_d{display:none!important}';document.head.appendChild(st);
+(function(){const st=document.createElement('style');st.textContent='body.gm .adm,body.gm [data-d],body.gm #e_d{display:none!important}body.gm #rbar,body.gm #gbar{grid-template-columns:1fr}';document.head.appendChild(st);
  const A=e=>{if(e)e.classList.add('adm')};['polyBar','arLeg','arMsg','rnew','gch'].forEach(id=>A($(id)));
  A($('polyChk').closest('label'));A($('arToggle').closest('.row'));A($('csv').closest('.row'));
  const sec=document.querySelector('section.card'),bar=document.createElement('div');bar.style.cssText='display:flex;justify-content:flex-end;margin:6px 0';
