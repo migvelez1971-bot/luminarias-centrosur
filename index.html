@@ -66,12 +66,10 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <div class="msg" id="m1"></div></section>
 
 <section class="card"><h2>2. Mapa y ruta óptima</h2>
-<label>Punto de partida inicial (agencia)</label>
-<select id="asel"><option value="">Seleccione la agencia de partida</option><option value="__gps">📍 Mi ubicación actual</option></select>
-<div class="g2" style="margin-top:8px"><div><label>Este (m)</label><input id="ae" inputmode="decimal" placeholder="Toque para cargar su ubicación"></div><div><label>Norte (m)</label><input id="an" inputmode="decimal" placeholder="Toque para cargar su ubicación"></div></div>
+<div id="pbar" style="display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px;align-items:end"><div><label>Punto de partida (agencia)</label>
+<select id="asel"><option value="">Seleccione agencia</option><option value="__gps">📍 Mi ubicación actual</option></select></div><div><label>Este (m)</label><input id="ae" inputmode="decimal" placeholder="Toque: mi GPS"></div><div><label>Norte (m)</label><input id="an" inputmode="decimal" placeholder="Toque: mi GPS"></div></div>
 <div class="msg" id="am">Seleccione una agencia, o toque Este/Norte para cargar su ubicación actual.</div>
-<div style="margin-top:8px"><label>Tiempo promedio de actividad <span style="font-size:12px">(min)</span></label><input id="srv" type="number" value="15" min="0" inputmode="numeric"></div>
-<div id="gbar" style="display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px;align-items:end;margin-top:8px"><div><label>Ingrese grupo operativo:</label><input id="rg" list="dg" autocomplete="off" autocapitalize="characters" placeholder="Ej. 41A — vacío = todas" title="Vacío = todas las pendientes"></div><button type="button" class="s adm" id="arToggle" style="font-size:13px;padding:9px 4px">👁 Áreas: visibles</button><button type="button" class="s adm" id="arRefresh" style="font-size:13px;padding:9px 4px">🔄 Refrescar áreas</button></div>
+<div id="gbar" style="display:grid;grid-template-columns:1.2fr .9fr 1fr 1fr;gap:8px;align-items:end;margin-top:8px"><div><label>Ingrese grupo operativo:</label><input id="rg" list="dg" autocomplete="off" autocapitalize="characters" placeholder="Ej. 41A — vacío = todas" title="Vacío = todas las pendientes"></div><div><label title="Tiempo promedio de actividad (min)">Tiempo prom. (min)</label><input id="srv" type="number" value="15" min="0" inputmode="numeric" title="Tiempo promedio de actividad (min)"></div><button type="button" class="s adm" id="arToggle" style="font-size:13px;padding:9px 4px">👁 Áreas: visibles</button><button type="button" class="s adm" id="arRefresh" style="font-size:13px;padding:9px 4px">🔄 Refrescar áreas</button></div>
 <div id="rbar" style="display:grid;grid-template-columns:1.3fr 1fr 1.2fr;gap:8px;margin-top:8px"><button id="ruta" type="button" style="font-size:14px;padding:9px 4px">⚡ Calcular ruta</button><button type="button" class="s" id="rnew" title="Limpiar la ruta y elegir otro grupo" style="font-size:14px;padding:9px 4px">🔄 Nueva ruta</button><button type="button" class="s adm" id="rreset" title="Borrar las marcas, rutas y áreas de hoy" style="font-size:14px;padding:9px 4px">🧹 Reiniciar jornada</button></div>
 <div class="row" style="margin-top:8px"><button type="button" class="s sm" id="pAll">☑ Marcar las pendientes del grupo</button><button type="button" class="s sm" id="pNone">☐ Quitar marcas de hoy</button><button type="button" class="s sm" id="pSum">📋 Resumen de actividades</button></div>
 <div class="msg" id="pcount"></div>
@@ -87,7 +85,7 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <svg class="map" id="map" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"></svg>
 <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:400;font-size:13px"><input type="checkbox" id="mshow" checked style="width:auto;margin:0"> Mostrar en gris las demás actividades (no incluidas en la ruta)</label>
 <div class="msg">Al calcular la ruta se destacan solo las actividades marcadas para hoy del grupo indicado (numeradas, en orden de visita); las demás quedan en gris. Verde = ejecutado, azul = punto de partida. Toque un punto para ver su detalle y use el botón de capas (arriba a la derecha) para cambiar el fondo.</div>
-<ol id="orden"></ol><div id="tramos"></div><div class="msg" style="text-align:right;margin-top:6px">Versión 15-dic-2026 · cambio 30</div><div class="msg" id="m2"></div></section>
+<ol id="orden"></ol><div id="tramos"></div><div class="msg" style="text-align:right;margin-top:6px">Versión 15-dic-2026 · cambio 31</div><div class="msg" id="m2"></div></section>
 
 <section class="card wide"><h2>3. Hoja de registros <span class="sub" id="cnt"></span></h2>
 <div class="row"><button class="s" id="csv" type="button">⬇ Descargar CSV (Excel/Sheets)</button><button class="s" id="cp" type="button">Copiar para pegar en Sheets</button></div>
@@ -303,7 +301,7 @@ function partSave(){try{localStorage.setItem('lum_partida',JSON.stringify(part))
 function partNombre(){return part&&part.nombre?part.nombre:'Punto de partida'}
 function agRead(){const E=num($('ae').value),N=num($('an').value);return(isFinite(E)&&isFinite(N)&&E>1e5&&E<9e5&&N>0&&N<1e7)?fromUTM(E,N,17,true):null}
 function setPartidaBoxes(lat,lon){const u=utm(lat,lon);$('ae').value=u.e.toFixed(1);$('an').value=u.n.toFixed(1)}
-function agOpciones(){const s=$('asel');s.innerHTML='<option value="">Seleccione la agencia de partida</option><option value="__gps">📍 Mi ubicación actual</option>'+AGS.map(a=>'<option value="'+esc(a.agencia)+'">'+esc(a.agencia)+'</option>').join('');
+function agOpciones(){const s=$('asel');s.innerHTML='<option value="">Seleccione agencia</option><option value="__gps">📍 Mi ubicación actual</option>'+AGS.map(a=>'<option value="'+esc(a.agencia)+'">'+esc(a.agencia)+'</option>').join('');
  s.value=(part&&part.modo==='agencia'&&AGS.some(a=>a.agencia===part.nombre))?part.nombre:(part&&part.modo==='gps'?'__gps':'');
  if(sync.on&&sync.ag===false&&!part)$('am').textContent='⚠ El script de Google es una versión anterior y no puede cargar las agencias. Use «Mi ubicación actual» o ingrese Este y Norte.'}
 function fillPart(){if(!part)return;setPartidaBoxes(part.lat,part.lon);$('am').textContent='✔ Punto de partida: '+part.nombre}
@@ -337,7 +335,7 @@ function nuevaRuta(){route=[];start=null;autoSig='';lastTr=null;try{localStorage
  $('rg').value='';$('rg').dispatchEvent(new Event('input'));drawMap();$('rg').scrollIntoView({block:'center',behavior:'smooth'});$('rg').focus()}
 $('rnew').onclick=nuevaRuta;
 $('obs').addEventListener('blur',()=>{$('obs').value=fraseObs($('obs').value)});
-$('ruta').onclick=()=>{const G=$('rg').value.trim();if(!planRows().length){route=[];drawMap();return $('m2').textContent=G?'No hay actividades marcadas para hoy del grupo '+G+'. Marque ☑ junto a «Mant.» en la hoja de registros (sección 3) o use «Marcar las pendientes del grupo».':'Ingrese el grupo operativo y marque las actividades de la jornada.'}const p=rutaOrigen();if(!p)return $('m2').textContent='Seleccione la agencia de partida o cargue su ubicación actual (toque Este o Norte) antes de calcular la ruta.';try{localStorage.setItem('lum_ruta',JSON.stringify({d:hoy(),g:G}))}catch(e){}autoSig=planRows().map(r=>r.id).sort().join(',')+'|'+G+'|'+p.lat.toFixed(5)+','+p.lon.toFixed(5);calc({lat:p.lat,lon:p.lon});tramos();if(route.length){const mp=$('lmap').offsetParent?$('lmap'):$('map');if(mp.scrollIntoView)mp.scrollIntoView({behavior:'smooth',block:'center'})}};
+$('ruta').onclick=()=>{const G=$('rg').value.trim();if(!planRows().length){route=[];drawMap();return $('m2').textContent=G?'No hay actividades marcadas para hoy del grupo '+G+'. Marque ☑ junto a «Mant.» en la hoja de registros (sección 3) o use «Marcar las pendientes del grupo».':'Ingrese el grupo operativo y marque las actividades de la jornada.'}const p=rutaOrigen();if(!p)return $('m2').textContent='Seleccione agencia o cargue su ubicación actual (toque Este o Norte) antes de calcular la ruta.';try{localStorage.setItem('lum_ruta',JSON.stringify({d:hoy(),g:G}))}catch(e){}autoSig=planRows().map(r=>r.id).sort().join(',')+'|'+G+'|'+p.lat.toFixed(5)+','+p.lon.toFixed(5);calc({lat:p.lat,lon:p.lon});tramos();if(route.length){const mp=$('lmap').offsetParent?$('lmap'):$('map');if(mp.scrollIntoView)mp.scrollIntoView({behavior:'smooth',block:'center'})}};
 agOpciones();fillPart();permCheck();setupOut();
 // ---------- Mapa esquemático ----------
 // ---------- Mapa con fondo (Leaflet + OpenStreetMap / satélite) ----------
@@ -515,7 +513,7 @@ function liveSet(on){
 $('liveBtn').onclick=()=>liveSet(watchId===null);
 $('centerBtn').onclick=()=>{follow=true;$('centerBtn').style.display='none';if(fix&&LM)LM.setView([fix.lat,fix.lon],Math.max(LM.getZoom(),15))};
 // ---------- Modo de uso: Administrador / Grupo operativo ----------
-(function(){const st=document.createElement('style');st.textContent='body.gm .adm,body.gm [data-d],body.gm #e_d{display:none!important}body.gm #rbar,body.gm #gbar{grid-template-columns:1fr}';document.head.appendChild(st);
+(function(){const st=document.createElement('style');st.textContent='body.gm .adm,body.gm [data-d],body.gm #e_d{display:none!important}body.gm #rbar{grid-template-columns:1fr}body.gm #gbar{grid-template-columns:1.3fr 1fr!important}@media(max-width:520px){#gbar{grid-template-columns:1fr 1fr!important}body.gm #gbar{grid-template-columns:1.3fr 1fr!important}}';document.head.appendChild(st);
  const A=e=>{if(e)e.classList.add('adm')};['polyBar','arLeg','arMsg','rnew','gch'].forEach(id=>A($(id)));
  A($('polyChk').closest('label'));A($('arToggle').closest('.row'));A($('csv').closest('.row'));
  const sec=document.querySelector('section.card'),bar=document.createElement('div');bar.style.cssText='display:flex;justify-content:flex-end;margin:6px 0';
