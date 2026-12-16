@@ -85,7 +85,7 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <svg class="map" id="map" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"></svg>
 <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:400;font-size:13px"><input type="checkbox" id="mshow" checked style="width:auto;margin:0"> Mostrar en gris las demás actividades (no incluidas en la ruta)</label>
 <div class="msg">Al calcular la ruta se destacan solo las actividades marcadas para hoy del grupo indicado (numeradas, en orden de visita); las demás quedan en gris. Verde = ejecutado, azul = punto de partida. Toque un punto para ver su detalle y use el botón de capas (arriba a la derecha) para cambiar el fondo.</div>
-<ol id="orden"></ol><div id="tramos"></div><div class="msg" style="text-align:right;margin-top:6px">Versión 15-dic-2026 · cambio 31</div><div class="msg" id="m2"></div></section>
+<ol id="orden"></ol><div id="tramos"></div><div class="msg" style="text-align:right;margin-top:6px">Versión 16-dic-2026 · cambio 32</div><div class="msg" id="m2"></div></section>
 
 <section class="card wide"><h2>3. Hoja de registros <span class="sub" id="cnt"></span></h2>
 <div class="row"><button class="s" id="csv" type="button">⬇ Descargar CSV (Excel/Sheets)</button><button class="s" id="cp" type="button">Copiar para pegar en Sheets</button></div>
@@ -442,8 +442,9 @@ function arRebuild(G){const e=arEntry(G),P=arPts(G);
 function arRoute(){areasDay();const G=canonG($('rg').value);if(!G||!route.length)return;arRebuild(G);areasSave();drawAreas()}
 function drawAreas(){areasDay();if(LA)LA.clearLayers();let h='';
  Object.keys(AREAS.g).sort().forEach(G=>{const e=AREAS.g[G],n=arPts(G).length;
-  h+='<span style="margin-right:12px;white-space:nowrap"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:'+e.c+';margin-right:4px;vertical-align:-1px"></span>'+esc(G)+' ('+n+')'+(e.polys.length>1?' · '+e.polys.length+' áreas':'')+(e.polys.length?' <button type="button" data-arx="'+esc(G)+'" title="Quitar las áreas dibujadas de este grupo" class="s sm" style="padding:0 6px;margin:0 0 0 2px">✖</button>':'')+'</span>';
-  if(!AR_ON||!LA)return;
+  const on=!e.off,np=e.polys.length;
+  h+='<span style="display:inline-block;margin:0 8px 6px 0;white-space:nowrap"><button type="button" data-arg="'+esc(G)+'" aria-pressed="'+on+'" title="'+(on?'Ocultar':'Mostrar')+' el área del grupo '+esc(G)+'" style="width:auto;margin:0;padding:5px 12px;font-size:13px;font-weight:700;border-radius:16px;border:2px solid '+e.c+';background:'+(on?e.c:'transparent')+';color:'+(on?'#fff':e.c)+(on?'':';text-decoration:line-through;opacity:.85')+'">'+(on?'● ':'○ ')+esc(G)+' ('+n+')'+(np>1?' · '+np+' áreas':'')+'</button>'+(np?'<button type="button" data-arx="'+esc(G)+'" title="Quitar las áreas dibujadas de este grupo" class="s sm" style="padding:0 6px;margin:0 0 0 3px;vertical-align:middle">✖</button>':'')+'</span>';
+  if(!AR_ON||!LA||e.off)return;
   const sh=e.polys.map(q=>[q,false]).concat(e.auto?[[e.auto,e.polys.length>0]]:[]);
   sh.forEach(x=>L.polygon(x[0],{color:e.c,weight:2.5,fillColor:e.c,fillOpacity:.13,dashArray:x[1]?'6 5':null,interactive:false}).addTo(LA));
   const f=sh.length&&sh[0][0];if(f&&f.length){let la=0,lo=0;f.forEach(q=>{la+=q[0];lo+=q[1]});la/=f.length;lo/=f.length;
@@ -552,7 +553,8 @@ function dlgDupArea(G,n,ok){closeEd();const d=document.createElement('div');d.id
  document.body.appendChild(d);
  $('dd1').onclick=()=>{closeEd();ok()};
  $('dd2').onclick=()=>{closeEd();polyPts=[];polyDraw();$('pmsg').style.color='var(--er)';$('pmsg').textContent='Se eliminó el área nueva: el grupo '+G+' conserva su área. No se asignó ninguna actividad.'}}
-$('arLeg').onclick=e=>{const b=e.target.closest('[data-arx]');if(!b)return;const G=b.dataset.arx;
+$('arLeg').onclick=e=>{const t=e.target.closest('[data-arg]');if(t){const e1=AREAS.g[t.dataset.arg];if(e1){e1.off=!e1.off;areasSave();drawAreas()}return}
+ const b=e.target.closest('[data-arx]');if(!b)return;const G=b.dataset.arx;
  if(!confirm('¿Quitar del mapa las áreas dibujadas del grupo '+G+'? Las actividades ya asignadas al grupo no cambian.'))return;
  const e2=AREAS.g[G];if(e2){e2.polys=[];arRebuild(G);areasSave();drawAreas()}};
 // ---------- Reiniciar jornada (empezar desde cero) ----------
