@@ -85,7 +85,7 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <svg class="map" id="map" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"></svg>
 <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:400;font-size:13px"><input type="checkbox" id="mshow" checked style="width:auto;margin:0"> Mostrar en gris las demás actividades (no incluidas en la ruta)</label>
 <div class="msg">Al calcular la ruta se destacan solo las actividades marcadas para hoy del grupo indicado (numeradas, en orden de visita); las demás quedan en gris. Verde = ejecutado, azul = punto de partida. Toque un punto para ver su detalle y use el botón de capas (arriba a la derecha) para cambiar el fondo.</div>
-<ol id="orden"></ol><div id="tramos"></div><div class="msg" style="text-align:right;margin-top:6px">Versión 16-dic-2026 · cambio 33</div><div class="msg" id="m2"></div></section>
+<ol id="orden"></ol><div id="tramos"></div><div class="msg" style="text-align:right;margin-top:6px">Versión 17-dic-2026 · cambio 35</div><div class="msg" id="m2"></div></section>
 
 <section class="card wide"><h2>3. Hoja de registros <span class="sub" id="cnt"></span></h2>
 <div class="row"><button class="s" id="csv" type="button">⬇ Descargar CSV (Excel/Sheets)</button><button class="s" id="cp" type="button">Copiar para pegar en Sheets</button></div>
@@ -335,9 +335,10 @@ $('tramos').onclick=e=>{const b=e.target.closest('[data-k]');if(b)openTramo(+b.d
 function rutaOrigen(){const q=agRead();return q||(part?{lat:part.lat,lon:part.lon}:null)}
 let autoSig='';
 function rutaVaciar(){route=[];start=null;ROAD=null;lastTr=null;autoSig='';$('orden').innerHTML='';$('tramos').innerHTML='';['kd','kt','kc'].forEach(i=>$(i).textContent='—');$('rtmsg').textContent='';drawMap()}
-function autoRuta(){if(route.length&&ng(route[0].grupo)!==ng($('rg').value))rutaVaciar();let s=null;try{s=JSON.parse(localStorage.getItem('lum_ruta')||'null')}catch(e){}
+function autoRuta(){if(route.length&&ng(route[0].grupo)!==ng($('rg').value))rutaVaciar();
+ if(route.length&&route.some(q=>!rows.some(x=>x.id===q.id&&x.mant!=='Ejecutado'&&x.plan===hoy()))){reRuta();if(!route.length)return}let s=null;try{s=JSON.parse(localStorage.getItem('lum_ruta')||'null')}catch(e){}
  if(!s||s.d!==hoy())return;const G=$('rg').value.trim();if(!G||ng(G)!==ng(s.g))return;
- const pr=planRows();if(!pr.length){if(route.length){route=[];drawMap()}autoSig='';return}
+ const pr=planRows();if(!pr.length){if(route.length)rutaVaciar();autoSig='';return}
  const p=rutaOrigen();if(!p)return;const sig=pr.map(r=>r.id+':'+(+r.lat).toFixed(5)+','+(+r.lon).toFixed(5)).sort().join(',')+'|'+G+'|'+p.lat.toFixed(5)+','+p.lon.toFixed(5);if(sig===autoSig)return;autoSig=sig;calc({lat:p.lat,lon:p.lon});tramos()}
 $('srv').oninput=()=>{if(route.length&&lastTr!==null)$('kc').textContent=fmt(lastTr+(num($('srv').value)||0)*route.length)};
 function nuevaRuta(){route=[];start=null;autoSig='';lastTr=null;try{localStorage.removeItem('lum_ruta')}catch(e){}
@@ -374,9 +375,16 @@ function drawLM(){try{drawAreas()}catch(e){}LG.clearLayers();const b=[],ok=r=>is
   if(tiene&&i<0){if(!gris)return;L.circleMarker([r.lat,r.lon],{radius:5,color:'#ffffff',weight:1,fillColor:'#9aa5b1',fillOpacity:.65}).bindPopup(popup(r,-1)).addTo(LG);return}
   const m=L.circleMarker([r.lat,r.lon],{radius:7,color:'#ffffff',weight:2,fillColor:r.mant==='Ejecutado'?'#1f9d55':'#d93a3a',fillOpacity:1}).addTo(LG);
   m.bindPopup(popup(r,i));if(i>=0)m.bindTooltip(String(i+2),{permanent:true,direction:'right',offset:[6,0],className:'lnum'});b.push([r.lat,r.lon])});
+ let fit=tiene?b:null,fk='r';
  if(start&&ok(start)){L.circleMarker([start.lat,start.lon],{radius:9,color:'#ffffff',weight:2,fillColor:'#1d6fd8',fillOpacity:1}).bindTooltip(partNombre()).addTo(LG);b.push([start.lat,start.lon])}
- const sig=(tiene?route.map(r=>r.id).join(','):vrows().map(r=>r.id).join(','))+'|'+(start?start.lat+','+start.lon:'')+'|'+route.length;
- if(b.length&&sig!==lmSig){lmSig=sig;LM.invalidateSize();LM.fitBounds(b,{padding:[28,28],maxZoom:17})}}
+ if(!tiene){   // sin ruta ni asignaciones: se muestran las tareas pendientes; si no hay, el punto de partida con un radio de 5 km
+  const pend=vrows().filter(r=>ok(r)&&r.mant!=='Ejecutado').map(r=>[r.lat,r.lon]);
+  if(pend.length){fit=pend;fk='p'+pend.length}
+  else{const o=rutaOrigen();if(o&&ok(o)){
+   if(!(start&&ok(start)))L.circleMarker([o.lat,o.lon],{radius:9,color:'#ffffff',weight:2,fillColor:'#1d6fd8',fillOpacity:1}).bindTooltip(partNombre()).addTo(LG);
+   const c=L.circle([o.lat,o.lon],{radius:5000,color:'#1d6fd8',weight:2,dashArray:'6 6',fillColor:'#1d6fd8',fillOpacity:.04,interactive:false}).addTo(LG);fit=c.getBounds();fk='o'+(+o.lat).toFixed(4)+','+(+o.lon).toFixed(4)}}}
+ const sig=(tiene?route.map(r=>r.id).join(','):vrows().map(r=>r.id).join(','))+'|'+(start?start.lat+','+start.lon:'')+'|'+route.length+'|'+fk;
+ if(fit&&sig!==lmSig){lmSig=sig;LM.invalidateSize();LM.fitBounds(fit,{padding:[28,28],maxZoom:17})}}
 // ---------- Asignar por polígono ----------
 function polyDraw(){if(!LP)return;LP.clearLayers();
  if(polyPts.length>=2)L.polygon(polyPts,{color:'#f59e0b',weight:2,fillColor:'#f59e0b',fillOpacity:.15,interactive:false}).addTo(LP);
@@ -467,7 +475,7 @@ $('arRefresh').onclick=()=>{areasDay();const gs=new Set(Object.keys(AREAS.g));ro
  $('arMsg').style.color='var(--ok)';$('arMsg').textContent='✔ Áreas actualizadas con las actividades marcadas hoy ('+n+' grupo'+(n===1?'':'s')+').';setTimeout(()=>{$('arMsg').textContent=''},6000)};
 setInterval(()=>{if(areasDay())drawAreas()},30000);
 // ---------- Marcar actividad ejecutada desde la lista de la ruta ----------
-function reRuta(){if(!planRows().length){route=[];$('orden').innerHTML='';$('tramos').innerHTML='';['kd','kt','kc'].forEach(i=>$(i).textContent='—');drawMap();return}
+function reRuta(){if(!planRows().length){rutaVaciar();return}
  const p=rutaOrigen();if(!p)return;autoSig='';calc({lat:p.lat,lon:p.lon});tramos()}
 $('orden').addEventListener('change',e=>{const c=e.target.closest('[data-ej]');if(!c||!c.checked)return;
  const r=rows.find(x=>x.id===c.dataset.ej);if(!r)return;const prev=Object.assign({},r),G=canonG($('rg').value);
@@ -502,6 +510,7 @@ async function roadRoute(){const sig=roadSig();if(!sig){$('rtmsg').textContent='
   if(roadSig()!==sig)return;               // la ruta cambió mientras se calculaba
   ROAD={sig:sig,pts:pts,km:dist/1000,min:dur/60};roadApply();drawMap()}
  catch(e){if(roadSig()!==sig)return;$('rtmsg').style.color='var(--er)';$('rtmsg').textContent='No se pudo trazar el recorrido por calles (sin conexión o servicio ocupado). Se muestra la línea recta y la distancia estimada.'}}
+let RF='';const _roadRoute=roadRoute;roadRoute=async function(){const sg=roadSig();if(sg&&RF===sg)return;RF=sg;try{await _roadRoute()}finally{RF=''}};
 function hvk(a,b){const t=x=>x*Math.PI/180,R=6371,dl=t(b.lat-a.lat),dn=t(b.lon-a.lon),q=Math.sin(dl/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(q))}
 function nextUpd(){const bx=$('nextBox');if(watchId===null){bx.style.display='none';return}bx.style.display='block';
  if(!route.length){bx.textContent='Genere la ruta del grupo para ver la siguiente parada.';return}
