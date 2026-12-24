@@ -85,7 +85,7 @@ ol{padding-left:20px;margin:6px 0}a{color:var(--pr)}.msg{font-size:12px;color:va
 <svg class="map" id="map" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"></svg>
 <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:400;font-size:13px"><input type="checkbox" id="mshow" checked style="width:auto;margin:0"> Mostrar en gris las demás actividades (no incluidas en la ruta)</label>
 <div class="msg">Al calcular la ruta se destacan solo las actividades marcadas para hoy del grupo indicado (numeradas, en orden de visita); las demás quedan en gris. Verde = ejecutado, azul = punto de partida. Toque un punto para ver su detalle y use el botón de capas (arriba a la derecha) para cambiar el fondo.</div>
-<ol id="orden"></ol><div id="tramos"></div><div class="msg" style="text-align:right;margin-top:6px">Versión 17-dic-2026 · cambio 35</div><div class="msg" id="m2"></div></section>
+<ol id="orden"></ol><div id="tramos"></div><div class="msg" style="text-align:right;margin-top:6px">Versión 23-dic-2026 · cambio 36</div><div class="msg" id="m2"></div></section>
 
 <section class="card wide"><h2>3. Hoja de registros <span class="sub" id="cnt"></span></h2>
 <div class="row"><button class="s" id="csv" type="button">⬇ Descargar CSV (Excel/Sheets)</button><button class="s" id="cp" type="button">Copiar para pegar en Sheets</button></div>
@@ -334,7 +334,7 @@ function tramos(){try{arRoute()}catch(e){}setTimeout(()=>{try{roadRoute();nextUp
 $('tramos').onclick=e=>{const b=e.target.closest('[data-k]');if(b)openTramo(+b.dataset.k)};
 function rutaOrigen(){const q=agRead();return q||(part?{lat:part.lat,lon:part.lon}:null)}
 let autoSig='';
-function rutaVaciar(){route=[];start=null;ROAD=null;lastTr=null;autoSig='';$('orden').innerHTML='';$('tramos').innerHTML='';['kd','kt','kc'].forEach(i=>$(i).textContent='—');$('rtmsg').textContent='';drawMap()}
+function rutaVaciar(){route=[];start=null;ROAD=null;lastTr=null;autoSig='';$('m2').textContent='';$('orden').innerHTML='';$('tramos').innerHTML='';['kd','kt','kc'].forEach(i=>$(i).textContent='—');$('rtmsg').textContent='';drawMap()}
 function autoRuta(){if(route.length&&ng(route[0].grupo)!==ng($('rg').value))rutaVaciar();
  if(route.length&&route.some(q=>!rows.some(x=>x.id===q.id&&x.mant!=='Ejecutado'&&x.plan===hoy()))){reRuta();if(!route.length)return}let s=null;try{s=JSON.parse(localStorage.getItem('lum_ruta')||'null')}catch(e){}
  if(!s||s.d!==hoy())return;const G=$('rg').value.trim();if(!G||ng(G)!==ng(s.g))return;
@@ -447,7 +447,9 @@ let AR_ON=true;try{AR_ON=localStorage.getItem('lum_areas_on')!=='0'}catch(e){}
 function areasLoad(){try{const a=JSON.parse(localStorage.getItem('lum_areas')||'null');if(a&&a.fecha===hoy()&&a.g)return a}catch(e){}return{fecha:hoy(),g:{}}}
 let AREAS=areasLoad();
 function areasSave(){try{localStorage.setItem('lum_areas',JSON.stringify(AREAS))}catch(e){}}
-function areasDay(){if(AREAS.fecha!==hoy()){AREAS={fecha:hoy(),g:{}};areasSave();return true}return false}
+function areasDay(){if(AREAS.fecha!==hoy()){AREAS={fecha:hoy(),g:{}};areasSave();try{diaNuevo()}catch(e){}return true}return false}
+function diaNuevo(){   // cambio de día: se limpian ruta, mensajes y marcas vencidas para empezar la jornada sin alertas
+ rutaVaciar();['m2','m3','rtmsg','pmsg','arMsg'].forEach(i=>{const e=$(i);if(e)e.textContent=''});try{localStorage.removeItem('lum_ruta')}catch(e){}try{render()}catch(e){}}
 function arEntry(G){return AREAS.g[G]||(AREAS.g[G]={c:AR_COL[Object.keys(AREAS.g).length%AR_COL.length],polys:[],auto:null})}
 function inPoly(poly,lat,lon){let ins=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const yi=poly[i][0],xi=poly[i][1],yj=poly[j][0],xj=poly[j][1];if(((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/(yj-yi)+xi))ins=!ins}return ins}
 function hull(P){const p=P.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0]);if(p.length<3)return p;const cr=(o,a,b)=>(a[1]-o[1])*(b[0]-o[0])-(a[0]-o[0])*(b[1]-o[1]);const lo=[];for(const q of p){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],q)<=0)lo.pop();lo.push(q)}const up=[];for(let i=p.length-1;i>=0;i--){const q=p[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],q)<=0)up.pop();up.push(q)}up.pop();lo.pop();return lo.concat(up)}
